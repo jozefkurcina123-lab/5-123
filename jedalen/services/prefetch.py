@@ -79,7 +79,7 @@ class MenuPrefetcher:
         self.pairing = pairing
         self.times = times
         self.status = PrefetchStatus()
-        self._last_hash: str | None = None  # raw_hash posledného obnoveného lístka
+        self._last_hash: str | None = None  # content_hash posledného obnoveného lístka (raw_hash sa mení vždy)
 
     def run_once(self, date: str | None = None) -> PrefetchStatus:
         """Načíta lístok a predpočíta AI anotácie + párovanie. Nikdy nevyhodí výnimku."""
@@ -109,10 +109,10 @@ class MenuPrefetcher:
         Vracia True, ak sa lístok od poslednej obnovy zmenil."""
         try:
             data = self.menus.get(None, fresh=True)
-            changed = data.get("source") == "live" and data.get("raw_hash") != self._last_hash
+            changed = data.get("source") == "live" and data.get("content_hash") != self._last_hash
             if changed:
                 self._warm(data)  # anotácie sú v cache podľa názvu jedla: AI dostane len nové jedlá
-                self._last_hash = data.get("raw_hash")
+                self._last_hash = data.get("content_hash")
             self.status.refresh_error = None if data.get("source") == "live" else data.get("error", "live načítanie zlyhalo")
         except Exception as e:  # noqa: BLE001 - obnova na pozadí nesmie zhodiť server
             changed = False

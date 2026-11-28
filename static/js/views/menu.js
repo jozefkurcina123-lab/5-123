@@ -102,7 +102,8 @@ async function refreshMenu() {
     menu = await api.menu(date);
   } catch { return; }  // výpadok siete: skúsi sa o minútu
   if (date !== state.date || old !== state.menu || menu.date !== date) return;  // medzitým prepnutý deň
-  const changed = menu.raw_hash !== old.raw_hash;
+  // content_hash = samotná ponuka; raw_hash HTML sa na webe TUKE mení pri každom stiahnutí (token v jedlách)
+  const changed = (menu.content_hash || menu.raw_hash) !== (old.content_hash || old.raw_hash);
   cache.set(date, {at: Date.now(), menu: Promise.resolve(menu), menuDone: true,
     annotations: changed ? null : entry(date)?.annotations || null, annotationsDone: !changed && !!entry(date)?.annotationsDone});
   state.menu = menu;

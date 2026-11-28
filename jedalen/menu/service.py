@@ -94,7 +94,7 @@ class MenuService:
         except StructureChanged as e:
             e.raw_hash = raw_hash  # zapíše sa do menu_snapshot
             raise
-        return {**menu, "source": "live", "scraped_at": _now(), "raw_hash": raw_hash}
+        return {**menu, "source": "live", "scraped_at": _now(), "raw_hash": raw_hash, "content_hash": content_hash(menu)}
 
     def _fallback(self, date: str | None, error: Exception) -> dict:
         cached = self.file_cache.get(date or "latest")
@@ -124,6 +124,16 @@ class MenuService:
             action(self.store)
         except Exception as e:  # noqa: BLE001
             log.warning("menu record to database failed: %s", e)
+
+
+def content_hash(menu: dict) -> str:
+    """Hash samotnej ponuky (deň, jedálne, jedlá, ceny, alergény, otváracie hodiny).
+
+    raw_hash celého HTML sa mení pri každom stiahnutí (web vkladá do jedál token s časom platnosti),
+    preto zmenu ponuky (obnova každú minútu) porovnávame podľa tohto hashu."""
+    payload = json.dumps({"date": menu.get("date"), "canteens": menu.get("canteens", [])},
+                         ensure_ascii=False, sort_keys=True, default=str)
+    return hashlib.sha256(payload.encode()).hexdigest()
 
 
 def _now() -> str:
