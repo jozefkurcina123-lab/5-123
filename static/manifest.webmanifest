@@ -1,0 +1,12 @@
+{
+  "name": "DoTácka - jedálne TUKE",
+  "short_name": "DoTácka",
+  "description": "Vyskladá ti jedlo z jedální TUKE tak, aby si naplno využil dotáciu.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#1f6f4a",
+  "lang": "sk",
+  "icons": [{"src": "/static/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]
+}

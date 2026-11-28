@@ -42,7 +42,7 @@ export function fillCanteenSelect() {
 export function clearResult() {
   state.scores = {};
   state.picked = new Set();
-  $("#result").innerHTML = `<div class="empty">Zatiaľ žiadne odporúčanie. Vľavo napíš, na čo máš chuť, a stlač <b>Vyskladaj mi jedlo</b>.</div>`;
+  $("#result").innerHTML = `<div class="empty">Zatiaľ žiadne odporúčanie. Napíš, na čo máš chuť, a stlač <b>Vyskladaj mi jedlo</b>.</div>`;
 }
 
 async function recommend() {

@@ -5,16 +5,19 @@ import {$, $$} from "./util.js";
 import {initCalendar, renderCalendar} from "./views/calendar.js";
 import {initCart, loadCartForDay, updateCart} from "./views/cart.js";
 import {initMenu, loadMenu, renderMenu} from "./views/menu.js";
+import {initMobile} from "./views/mobile.js";
 import {initAuth, renderProfilePage} from "./views/profile.js";
 import {loadReport} from "./views/report.js";
 import {clearResult, fillCanteenSelect, initRecommend} from "./views/recommend.js";
 
 // --- záložky: #/ = jedálny lístok, #/odporucanie = AI odporúčanie, #/report = mesačný report, #/profil = môj profil
+// (na mobile má profil aj preferencie a kalendár - tie sú na počítači v ľavom stĺpci)
 const PAGES = {"#/odporucanie": "ai", "#/report": "report", "#/profil": "profile"};
 const currentPage = () => PAGES[location.hash] || "menu";
 
 function route() {
   const page = currentPage();
+  document.body.dataset.page = page;  // mobilné CSS podľa toho ukáže len panely danej záložky
   $("#view-menu").hidden = page !== "menu";
   $("#view-ai").hidden = page !== "ai";
   $("#view-report").hidden = page !== "report";
@@ -66,6 +69,7 @@ initMenu();
 initCart();
 initRecommend();
 initCalendar();
+initMobile();
 window.addEventListener("hashchange", route);
 $("#home").addEventListener("click", goHome);
 route();

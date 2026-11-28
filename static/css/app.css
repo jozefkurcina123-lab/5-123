@@ -284,3 +284,106 @@ details.why .muted { color: var(--muted); }
 .cal-help { margin-top: 10px; font-size: 13px; }
 .cal-help p { margin: 6px 0; }
 .cal-warn { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 10px; }
+
+/* ---------- mobil: vzhľad appky (dolná navigácia, košík zdola, lístok bez vnorených scrollov) ---------- */
+.tabs .ti, .tabs .short, .mobile-only, .cart-bar, .sheet-backdrop { display: none; }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+
+@media (max-width: 880px) {
+  body { --nav-h: 62px; -webkit-tap-highlight-color: transparent; }
+
+  /* hlavička: kompaktná, drží sa hore */
+  header { position: sticky; top: 0; z-index: 40; flex-wrap: nowrap; gap: 8px;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    /* bez backdrop-filter: ten by z hlavičky spravil kontajner pre position:fixed a dolná lišta by skončila hore */
+    background: var(--bg); border-bottom: 1px solid var(--line); }
+  .brand { min-width: 0; }
+  .brand h1 { font-size: 21px; }
+  .brand p { display: none; }
+  .user-bar { margin-left: auto; min-width: 0; }
+  .user-bar #userName { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .btn-ghost { padding: 8px 12px; border-radius: 999px; }
+
+  /* dolná navigácia ako v natívnej appke */
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; gap: 0; border: 0; border-radius: 0;
+    border-top: 1px solid var(--line); padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--card) 90%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .tabs a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 2px;
+    font-size: 11px; font-weight: 600; border-radius: 0; color: var(--muted); }
+  .tabs a.on { background: transparent; color: var(--accent); }
+  .tabs .ti { display: block; width: 56px; height: 30px; padding: 3px 16px; border-radius: 999px; fill: none;
+    stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: background .2s; }
+  .tabs a.on .ti { background: var(--accent-soft); }
+  .tabs .long { display: none; }
+  .tabs .short { display: inline; }
+  .mobile-only { display: flex; }
+
+  /* dni: vodorovný pás s „pilulkami“ */
+  .daybar { display: block; padding: 10px 0 2px; }
+  .days { padding: 0 16px 6px; scroll-snap-type: x proximity; scroll-padding: 0 16px; scrollbar-width: none; }
+  .days::-webkit-scrollbar { display: none; }
+  .days button { scroll-snap-align: start; padding: 8px 14px; border-radius: 999px; font-size: 14px; }
+  .status { flex-direction: row; flex-wrap: wrap; gap: 0 12px; padding: 4px 16px 0; }
+  body[data-page="profile"] .daybar, body[data-page="report"] .daybar { display: none; }
+  .banner { margin: 10px 12px 0; }
+
+  /* obsah: miesto pre dolnú lištu (a lištu košíka, keď je viditeľná) */
+  main { padding: 8px 12px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom)); }
+  body:has(#cartBar:not([hidden])) main { padding-bottom: calc(var(--nav-h) + 92px + env(safe-area-inset-bottom)); }
+  #page { gap: 12px; }
+  aside { gap: 12px; }
+  aside .panel:last-child { flex: none; }
+  .panel { border-radius: 16px; }
+  #view-menu, #view-ai { height: auto; }
+
+  /* každá záložka ukáže len svoje panely */
+  body[data-page="menu"] aside > .panel:not(#cartPanel),
+  body[data-page="report"] aside,
+  body[data-page="ai"] #prefsPanel, body[data-page="ai"] #calendarPanel,
+  body[data-page="profile"] #askPanel { display: none; }
+  body[data-page="profile"] #page > section { order: -1; }  /* najprv profil, potom preferencie a kalendár */
+  .profile-grid { grid-template-columns: 1fr; gap: 12px; }
+  .profile-card { padding: 18px; }
+
+  /* košík: skrytý, vysúva sa zdola po ťuknutí na lištu košíka */
+  #cartPanel { display: none; }
+  body.sheet-open #cartPanel { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    max-height: 82vh; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px 22px 0 0; border-bottom: 0;
+    padding: 6px 18px calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px rgba(0,0,0,.2);
+    animation: sheet-up .22s ease-out; }
+  body.sheet-open #cartPanel::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px;
+    background: var(--line); margin: 6px auto 12px; }
+  .sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(0,0,0,.38); }
+  .cart-bar { display: flex; position: fixed; z-index: 45; left: 12px; right: 12px;
+    bottom: calc(var(--nav-h) + 10px + env(safe-area-inset-bottom)); align-items: center; gap: 8px;
+    padding: 13px 16px; border: 0; border-radius: 16px; background: var(--accent); color: #fff;
+    font: inherit; font-size: 15px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.22); cursor: pointer; }
+  .cart-bar .cb-pay { margin-left: auto; }
+  .cart-bar .cb-open { font-size: 12px; opacity: .85; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.35); }
+  body.sheet-open .cart-bar { display: none; }
+  body[data-page="profile"] .cart-bar, body[data-page="report"] .cart-bar { display: none; }
+
+  /* jedálny lístok: stránka sa scrolluje ako celok, žiadne boxy so scrollom vo vnútri */
+  .canteens { gap: 12px; height: auto; grid-auto-rows: auto; }
+  .canteen { border-radius: 6px 16px 16px 6px; }
+  .canteen .head { padding: 12px 14px; font-size: 16px; }
+  .canteen .scroll { flex: none; min-height: 0; overflow: visible; padding: 2px 14px 10px; font-size: 14px; }
+  .canteen .cat { padding: 10px 0 2px; }
+  .canteen .row { padding: 7px 0; }
+  .canteen .row .check { width: 20px; height: 20px; border-radius: 6px; line-height: 18px; font-size: 13px; margin-right: 8px; }
+
+  /* formuláre: väčšie dotykové plochy, 16px písmo (iOS inak pri ťuknutí zoomuje) */
+  textarea, select, input[type=text], input[type=email], input[type=password], .unit input { font-size: 16px; }
+  textarea, select, input[type=text], input[type=email], input[type=password] { padding: 10px 12px; border-radius: 10px; }
+  .unit { border-radius: 10px; }
+  .unit input { padding: 10px; }
+  .seg button { padding: 10px 4px; font-size: 14px; }
+  .chip { padding: 7px 12px; font-size: 14px; }
+  .go { padding: 14px; font-size: 16px; border-radius: 12px; }
+  .checks { gap: 8px 16px; font-size: 14px; }
+  .opts { grid-template-columns: 1fr; }
+}
+@media (max-width: 880px) and (hover: none) {
+  .canteen .row:hover { background: none; }
+  .canteen .row:active { background: var(--accent-soft); border-radius: 6px; }
+}
