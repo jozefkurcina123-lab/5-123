@@ -67,6 +67,8 @@ class PrefetchStatus:
     seconds: float = 0.0
     error: str | None = None
     next_run: str | None = None
+    last_refresh: str | None = None   # posledná pravidelná obnova predvoleného dňa (každú minútu)
+    refresh_error: str | None = None  # None = posledná obnova prešla
 
 
 class MenuPrefetcher:
@@ -77,6 +79,7 @@ class MenuPrefetcher:
         self.pairing = pairing
         self.times = times
         self.status = PrefetchStatus()
+        self._last_hash: str | None = None  # raw_hash posledného obnoveného lístka
 
     def run_once(self, date: str | None = None) -> PrefetchStatus:
         """Načíta lístok a predpočíta AI anotácie + párovanie. Nikdy nevyhodí výnimku."""
@@ -96,8 +99,33 @@ class MenuPrefetcher:
             status.ok, status.error = False, str(e)
             log.warning("prefetch failed: %s", e)
         status.seconds = round(time.time() - started, 1)
+        status.last_refresh, status.refresh_error = self.status.last_refresh, self.status.refresh_error
         self.status = status
         return status
+
+    def refresh_once(self) -> bool:
+        """Znova stiahne predvolený deň (mimo pamäťovej cache). AI beží len pri zmene lístka. Nikdy nevyhodí výnimku.
+
+        Vracia True, ak sa lístok od poslednej obnovy zmenil."""
+        try:
+            data = self.menus.get(None, fresh=True)
+            changed = data.get("source") == "live" and data.get("raw_hash") != self._last_hash
+            if changed:
+                self._warm(data)  # anotácie sú v cache podľa názvu jedla: AI dostane len nové jedlá
+                self._last_hash = data.get("raw_hash")
+            self.status.refresh_error = None if data.get("source") == "live" else data.get("error", "live načítanie zlyhalo")
+        except Exception as e:  # noqa: BLE001 - obnova na pozadí nesmie zhodiť server
+            changed = False
+            self.status.refresh_error = str(e)
+            log.warning("menu refresh failed: %s", e)
+        self.status.last_refresh = _iso(datetime.now())
+        return changed
+
+    async def refresh_forever(self, interval: float) -> None:
+        """Každých `interval` sekúnd obnoví predvolený deň. Ukončí sa zrušením úlohy (vypnutie servera)."""
+        while True:
+            await asyncio.sleep(interval)  # prvé načítanie robí run_forever hneď po štarte
+            await asyncio.to_thread(self.refresh_once)
 
     def _warm(self, menu: dict) -> list[dict]:
         canteens = [c for c in menu["canteens"] if c["items"]]

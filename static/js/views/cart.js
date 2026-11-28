@@ -36,6 +36,25 @@ export function migrateGuestCart(uid) {
   }
 }
 
+/**
+ * Lístok sa obnovil a id položiek (i1, i2… podľa poradia na webe) sa mohli posunúť: košík preložíme cez
+ * (jedáleň, názov). Vráti názvy jedál, ktoré už v ponuke nie sú (z košíka sa vyhodia).
+ */
+export function remapCart(oldMenu, newMenu) {
+  const keyOf = new Map(), idOf = new Map();
+  for (const c of oldMenu.canteens) for (const it of c.items) keyOf.set(it.id, `${c.name}\n${it.name}`);
+  for (const c of newMenu.canteens) for (const it of c.items) idOf.set(`${c.name}\n${it.name}`, it.id);
+  const cart = new Map(), gone = [];
+  for (const [id, qty] of state.cart) {
+    const next = idOf.get(keyOf.get(id));
+    if (next) cart.set(next, Math.min(MAX_QTY, (cart.get(next) || 0) + qty));
+    else gone.push((keyOf.get(id) || id).split("\n").pop());
+  }
+  state.cart = cart;
+  if (state.date) store.set(cartKey(), [...cart]);
+  return gone;
+}
+
 function changed() {
   if (state.date) store.set(cartKey(), [...state.cart]);
   emit(EVENTS.CART_CHANGED);

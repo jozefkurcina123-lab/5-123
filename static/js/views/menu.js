@@ -3,7 +3,7 @@
 import {api} from "../api.js";
 import {EVENTS, emit, prefs, state} from "../state.js";
 import {$, MACROS_TITLE, decimalComma, esc, eur, macros, spinner} from "../util.js";
-import {toggleInCart} from "./cart.js";
+import {remapCart, toggleInCart} from "./cart.js";
 
 export function initMenu() {
   $("#days").addEventListener("click", e => { if (e.target.dataset.d) loadMenu(e.target.dataset.d); });
@@ -16,10 +16,59 @@ export function initMenu() {
   setInterval(() => { if (!document.hidden) refreshTimelines(); }, 30000);  // otvorí/zatvorí sa počas dňa
 }
 
+// --- cache dní: aktuálny deň sa načíta hneď, ostatné na pozadí; preklikávanie dní potom nič nesťahuje.
+// Ukladáme Promise, takže klik na deň, ktorý sa práve prednačítava, počká na ten istý request.
+// Čas dát ukazuje ďalej #dataStatus, staré záznamy (> 10 min) sa pri kliknutí stiahnu nanovo.
+const CACHE_MS = 10 * 60 * 1000;
+const cache = new Map();  // dátum -> {at, menu: Promise, menuDone, annotations: Promise|null, annotationsDone}
+let prefetched = false;
+
+function entry(date) {
+  const hit = date && cache.get(date);
+  return hit && Date.now() - hit.at < CACHE_MS ? hit : null;
+}
+
+/** Lístok dňa (undefined = predvolený deň webu). Uloží sa pod skutočným dátumom z odpovede. */
+function fetchMenu(date) {
+  const hit = entry(date || state.homeDate);  // bez dátumu (klik na nadpis) = predvolený deň
+  if (hit) return hit.menu;
+  const request = api.menu(date);
+  const fresh = {at: Date.now(), menu: request, menuDone: false, annotations: null, annotationsDone: false};
+  if (date) cache.set(date, fresh);
+  request.then(menu => {
+    fresh.menuDone = true;
+    if (!date) cache.set(menu.date, fresh);
+  }, () => { if (cache.get(date) === fresh) cache.delete(date); });  // chyby necachujeme
+  return request;
+}
+
+function fetchAnnotations(date) {
+  const hit = entry(date);
+  if (hit?.annotations) return hit.annotations;
+  const request = api.annotations(date);
+  if (hit) {
+    hit.annotations = request;
+    request.then(() => { hit.annotationsDone = true; }, () => { if (hit.annotations === request) hit.annotations = null; });
+  }
+  return request;
+}
+
+/** Ostatné zverejnené dni jeden po druhom (nech nezaťažujeme web TUKE); zlyhanie dňa sa skúsi znova pri kliknutí. */
+async function prefetchDays() {
+  if (prefetched || !state.menu) return;
+  prefetched = true;
+  for (const day of state.menu.days.map(d => d.date)) {
+    try {
+      await fetchMenu(day);
+      await fetchAnnotations(day);
+    } catch { /* ticho preskočiť */ }
+  }
+}
+
 export async function loadMenu(date) {
-  $("#menu").innerHTML = `<div class="hint">${spinner("Načítavam jedálny lístok…")}</div>`;
+  if (!entry(date)?.menuDone) $("#menu").innerHTML = `<div class="hint">${spinner("Načítavam jedálny lístok…")}</div>`;
   try {
-    state.menu = await api.menu(date);
+    state.menu = await fetchMenu(date);
   } catch (e) {
     $("#menu").innerHTML = `<div class="empty err">${esc(e.message)}</div>`;
     showBanner(`<b>Live načítanie zlyhalo</b> a pre tento deň nemám uloženú kópiu lístka.`);
@@ -33,6 +82,52 @@ export async function loadMenu(date) {
   renderDataStatus();
   emit(EVENTS.MENU_LOADED);
   loadAnnotations(state.date);
+}
+
+// --- obnova každú minútu: server sám sťahuje web TUKE (MENU_REFRESH_SECONDS), stránka si len vypýta novú verziu.
+const REFRESH_MS = 60 * 1000;
+let lastRefresh = 0;
+
+export function startAutoRefresh() {
+  setInterval(refreshMenu, REFRESH_MS);
+  document.addEventListener("visibilitychange", () => { if (Date.now() - lastRefresh > REFRESH_MS) refreshMenu(); });
+}
+
+async function refreshMenu() {
+  if (document.visibilityState !== "visible" || !state.menu) return;  // skrytá karta nič nesťahuje
+  lastRefresh = Date.now();
+  const date = state.date, old = state.menu;
+  let menu;
+  try {
+    menu = await api.menu(date);
+  } catch { return; }  // výpadok siete: skúsi sa o minútu
+  if (date !== state.date || old !== state.menu || menu.date !== date) return;  // medzitým prepnutý deň
+  const changed = menu.raw_hash !== old.raw_hash;
+  cache.set(date, {at: Date.now(), menu: Promise.resolve(menu), menuDone: true,
+    annotations: changed ? null : entry(date)?.annotations || null, annotationsDone: !changed && !!entry(date)?.annotationsDone});
+  state.menu = menu;
+  renderDataStatus();  // posunie čas "Aktuálne ceny · HH:MM" (alebo ukáže banner uloženej kópie)
+  if (!changed) return;
+  const gone = remapCart(old, menu);
+  state.annotations = remapIds(state.annotations, old, menu);  // AI riadky nepreskočia na iné jedlá, kým dobehnú nové
+  const hadResult = state.picked.size > 0;
+  emit(EVENTS.MENU_REFRESHED);  // zmaže aj odporúčanie: jeho položky a ceny patria k starej verzii lístka
+  const notes = [gone.length && `${esc(gone.join(", "))} už nie je v ponuke, odobral som z košíka.`,
+    hadResult && "Odporúčanie treba vyskladať znova."].filter(Boolean);
+  if (notes.length) showBanner(`<b>Ponuka sa práve zmenila.</b> ${notes.join(" ")}`);
+  loadAnnotations(date, true);
+}
+
+/** {staré id: hodnota} -> {nové id: hodnota} cez (jedáleň, názov); jedlá, ktoré zmizli, vypadnú. */
+function remapIds(byId, oldMenu, newMenu) {
+  const idOf = new Map();
+  for (const c of newMenu.canteens) for (const it of c.items) idOf.set(`${c.name}\n${it.name}`, it.id);
+  const out = {};
+  for (const c of oldMenu.canteens) for (const it of c.items) {
+    const next = idOf.get(`${c.name}\n${it.name}`);
+    if (next && byId[it.id]) out[next] = byId[it.id];
+  }
+  return out;
 }
 
 /** "2026-12-02" -> "Dnes" / "Zajtra" / "St 2. 12." (celý názov dňa je v title). */
@@ -63,10 +158,10 @@ function renderDataStatus() {
 }
 
 /** AI anotácia (diéta, bielkoviny, kcal) dobieha na pozadí; z cache je okamžitá. */
-async function loadAnnotations(date) {
-  $("#annStatus").innerHTML = spinner("AI odhaduje bielkoviny a kalórie…");
+async function loadAnnotations(date, quiet = false) {
+  if (!quiet && !entry(date)?.annotationsDone) $("#annStatus").innerHTML = spinner("AI odhaduje bielkoviny a kalórie…");
   try {
-    const d = await api.annotations(date);
+    const d = await fetchAnnotations(date);
     if (date !== state.date) return;  // medzitým prepnutý deň
     state.annotations = d.items;
     const unknown = Object.values(d.items).filter(a => a.status === "unknown").length;
@@ -77,6 +172,7 @@ async function loadAnnotations(date) {
   } catch (e) {
     if (date === state.date) $("#annStatus").innerHTML = `<span class="err">AI anotácia zlyhala: ${esc(e.message)}</span>`;
   }
+  prefetchDays();  // až po aktuálnom dni, nech ho pozadie nespomalí (beží raz za načítanie stránky)
 }
 
 // Na mobile (CSS ≤ 880px) sú obľúbené jedálne z profilu prvé a rozbalené, ostatné zbalené.

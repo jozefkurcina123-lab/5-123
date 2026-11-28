@@ -4,7 +4,7 @@ import {EVENTS, on, state} from "./state.js";
 import {$, $$, syncMulti} from "./util.js";
 import {initCalendar, renderCalendar} from "./views/calendar.js";
 import {initCart, loadCartForDay, updateCart} from "./views/cart.js";
-import {initMenu, loadMenu, renderMenu} from "./views/menu.js";
+import {initMenu, loadMenu, renderMenu, startAutoRefresh} from "./views/menu.js";
 import {initMobile} from "./views/mobile.js";
 import {loadNutrition, renderNutrition} from "./views/nutrition.js";
 import {initPlan, loadPlan, reloadPlanSoon} from "./views/plan.js";
@@ -77,6 +77,7 @@ on(EVENTS.PROFILE_SELECTED, () => {
   loadPlan();
 });
 on(EVENTS.PURCHASES_CHANGED, () => { updateCart(); clearResult(); loadNutrition(); });  // odporúčanie treba prepočítať
+on(EVENTS.MENU_REFRESHED, () => { clearResult(); fillCanteenSelect(); renderMenu(); updateCart(); renderNutrition(); });
 on(EVENTS.RECOMMENDED, renderMenu);
 on(EVENTS.ANNOTATED, renderNutrition);  // odhad z košíka potrebuje anotácie  // prečiarknuté vylúčené a zvýraznený najlepší návrh
 
@@ -92,4 +93,5 @@ window.addEventListener("hashchange", route);
 $("#home").addEventListener("click", goHome);
 route();
 loadMenu();
+startAutoRefresh();
 initAuth();

@@ -30,4 +30,5 @@ export const EVENTS = {
   PURCHASES_CHANGED: "purchases:changed",
   RECOMMENDED: "recommended",
   ANNOTATED: "annotated",      // AI anotácie lístka dobehli
+  MENU_REFRESHED: "menu:refreshed",  // ten istý deň, nová verzia lístka (obnova každú minútu)
 };
