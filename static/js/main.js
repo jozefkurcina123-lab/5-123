@@ -11,6 +11,7 @@ import {initAuth, renderPreferredCanteens, renderProfilePage} from "./views/prof
 import {loadReport} from "./views/report.js";
 import {clearResult, fillCanteenSelect, initRecommend} from "./views/recommend.js";
 import {renderPrefsSummary} from "./views/summary.js";
+import {initTheme} from "./views/theme.js";
 
 // --- záložky: #/ = jedálny lístok, #/odporucanie = AI odporúčanie, #/report = mesačný report, #/profil = môj profil
 // (na mobile má profil aj preferencie a kalendár - tie sú na počítači v ľavom stĺpci)
@@ -78,6 +79,7 @@ on(EVENTS.RECOMMENDED, renderMenu);
 on(EVENTS.ANNOTATED, renderNutrition);  // odhad z košíka potrebuje anotácie  // prečiarknuté vylúčené a zvýraznený najlepší návrh
 
 // --- štart
+initTheme();
 initMenu();
 initCart();
 initRecommend();
