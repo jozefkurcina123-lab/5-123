@@ -1,8 +1,8 @@
-// Voliteľné prihlásenie/registrácia a formulár preferencií (hosť ukladá lokálne, prihlásený do profilu).
+// Voliteľné prihlásenie/registrácia, profilové menu v hlavičke, stránka Môj profil a formulár preferencií.
 
 import {api} from "../api.js";
 import {EVENTS, emit, state} from "../state.js";
-import {$, $$, selectSegment, store} from "../util.js";
+import {$, $$, esc, selectSegment, store} from "../util.js";
 import {migrateGuestCart} from "./cart.js";
 
 const ALLERGENS = ["Obilniny (lepok)", "Kôrovce", "Vajcia", "Ryby", "Arašidy", "Sója", "Mlieko", "Orechy", "Zeler",
@@ -14,6 +14,8 @@ const DEFAULT_PREFS = {
 };
 
 let authMode = "login";
+
+const initials = name => (name || "?").trim().split(/\s+/).map(p => p[0]).join("").slice(0, 2).toUpperCase();
 
 export async function initAuth() {
   $("#allergens").innerHTML = ALLERGENS.map((name, i) =>
@@ -36,12 +38,29 @@ export async function initAuth() {
   $("#authGate").addEventListener("click", e => { if (e.target === $("#authGate")) closeAuthModal(); });
   $("#logoutBtn").addEventListener("click", onLogout);
 
+  $("#profileBtn").addEventListener("click", e => {
+    e.stopPropagation();
+    toggleProfileMenu($("#profileMenu").hidden);
+  });
+  $("#profileMenu").addEventListener("click", e => {
+    if (e.target.closest("[data-close-menu]")) toggleProfileMenu(false);
+  });
+  document.addEventListener("click", e => {
+    if (!e.target.closest("#profileWrap")) toggleProfileMenu(false);
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") toggleProfileMenu(false); });
+
   try {
     const user = await api.me();
     onSignedIn(user);
   } catch {
     onSignedOut();
   }
+}
+
+function toggleProfileMenu(open) {
+  $("#profileMenu").hidden = !open;
+  $("#profileBtn").setAttribute("aria-expanded", String(open));
 }
 
 export function openAuthModal() {
@@ -69,13 +88,48 @@ function showAuthErr(msg) {
   $("#authErr").textContent = msg || "";
 }
 
+function setAvatar(el, user) {
+  if (user.avatar_url) {
+    el.innerHTML = `<img src="${esc(user.avatar_url)}" alt="">`;
+  } else {
+    el.textContent = initials(user.name);
+  }
+}
+
+function updateHeaderUser(user) {
+  $("#userName").textContent = user.name;
+  setAvatar($("#userAvatar"), user);
+}
+
+async function resizeAvatar(file, maxPx = 160) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error("Obrázok sa nepodarilo načítať."));
+      i.src = url;
+    });
+    const scale = Math.min(1, maxPx / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 function onSignedIn(user) {
   migrateGuestCart(user.id);
   state.profile = user;
   closeAuthModal();
-  $("#userName").hidden = false;
-  $("#userName").textContent = user.name;
-  $("#logoutBtn").hidden = false;
+  toggleProfileMenu(false);
+  updateHeaderUser(user);
+  $("#profileWrap").hidden = false;
   $("#loginBtn").hidden = true;
   fillForm(user.prefs);
   $("#prefsSaved").textContent = "Ukladá sa do profilu.";
@@ -85,8 +139,8 @@ function onSignedIn(user) {
 function onSignedOut() {
   state.profile = null;
   state.guestPrefs = {...DEFAULT_PREFS, ...store.get("guest_prefs", {})};
-  $("#userName").hidden = true;
-  $("#logoutBtn").hidden = true;
+  toggleProfileMenu(false);
+  $("#profileWrap").hidden = true;
   $("#loginBtn").hidden = false;
   fillForm(state.guestPrefs);
   $("#prefsSaved").textContent = "Ukladá sa lokálne (pre účet sa prihlás).";
@@ -118,12 +172,145 @@ async function onAuthSubmit(e) {
 }
 
 async function onLogout() {
+  toggleProfileMenu(false);
   try {
     await api.logout();
   } catch {
     // aj pri sieťovej chybe prepneme na hosťa
   }
   onSignedOut();
+}
+
+export function renderProfilePage() {
+  const box = $("#profileView");
+  if (!state.profile) {
+    box.innerHTML = `<div class="empty">Pre úpravu profilu sa <button type="button" class="link-btn" id="profLogin">prihlás</button>.</div>`;
+    $("#profLogin").addEventListener("click", openAuthModal);
+    return;
+  }
+  const u = state.profile;
+  box.innerHTML = `
+    <div class="profile-grid">
+      <div class="panel profile-card">
+        <div class="profile-hero">
+          <span class="avatar lg" id="profilePageAvatar"></span>
+          <div>
+            <h2>${esc(u.name)}</h2>
+            <div class="hint">${esc(u.email || "")}</div>
+            <div class="avatar-actions">
+              <input type="file" id="avatarInput" accept="image/png,image/jpeg,image/webp" hidden>
+              <button type="button" class="btn-ghost" id="avatarPickBtn">Nahrať fotku</button>
+              ${u.avatar_url ? `<button type="button" class="btn-ghost" id="avatarClearBtn">Odstrániť</button>` : ""}
+            </div>
+            <div class="hint" id="avatarStatus"></div>
+          </div>
+        </div>
+        <form id="renameForm" autocomplete="off">
+          <label for="profileNameInput">Meno profilu</label>
+          <input type="text" id="profileNameInput" value="${esc(u.name)}" required maxlength="60">
+          <div class="hint" id="renameStatus"></div>
+          <div class="profile-actions">
+            <button type="submit" class="go">Uložiť meno</button>
+            <a href="#/report" class="btn-ghost">Mesačný report</a>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel profile-card">
+        <h3>Zmena e-mailu</h3>
+        <form id="emailForm" autocomplete="off">
+          <label for="newEmailInput">Nový e-mail</label>
+          <input type="email" id="newEmailInput" value="${esc(u.email || "")}" required maxlength="254">
+          <label for="emailPassInput">Aktuálne heslo</label>
+          <input type="password" id="emailPassInput" required autocomplete="current-password">
+          <div class="hint" id="emailStatus"></div>
+          <div class="profile-actions"><button type="submit" class="go">Zmeniť e-mail</button></div>
+        </form>
+
+        <hr class="sep">
+        <h3>Zmena hesla</h3>
+        <form id="passForm" autocomplete="off">
+          <label for="curPassInput">Aktuálne heslo</label>
+          <input type="password" id="curPassInput" required autocomplete="current-password">
+          <label for="newPassInput">Nové heslo</label>
+          <input type="password" id="newPassInput" required minlength="8" placeholder="min. 8 znakov" autocomplete="new-password">
+          <div class="hint" id="passStatus"></div>
+          <div class="profile-actions"><button type="submit" class="go">Zmeniť heslo</button></div>
+        </form>
+      </div>
+    </div>`;
+
+  setAvatar($("#profilePageAvatar"), u);
+
+  $("#avatarPickBtn").addEventListener("click", () => $("#avatarInput").click());
+  $("#avatarInput").addEventListener("change", async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    $("#avatarStatus").textContent = "Spracúvam…";
+    try {
+      const dataUrl = await resizeAvatar(file);
+      const updated = await api.saveAvatar(dataUrl);
+      state.profile = updated;
+      updateHeaderUser(updated);
+      renderProfilePage();
+      $("#avatarStatus").textContent = "Fotka uložená.";
+    } catch (err) {
+      $("#avatarStatus").textContent = "Chyba: " + err.message;
+    }
+  });
+  $("#avatarClearBtn")?.addEventListener("click", async () => {
+    try {
+      const updated = await api.saveAvatar(null);
+      state.profile = updated;
+      updateHeaderUser(updated);
+      renderProfilePage();
+    } catch (err) {
+      $("#avatarStatus").textContent = "Chyba: " + err.message;
+    }
+  });
+
+  $("#renameForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = $("#profileNameInput").value.trim();
+    if (!name) return;
+    $("#renameStatus").textContent = "Ukladám…";
+    try {
+      const updated = await api.renameMe(name);
+      state.profile = updated;
+      updateHeaderUser(updated);
+      renderProfilePage();
+      $("#renameStatus").textContent = "Meno uložené.";
+    } catch (err) {
+      $("#renameStatus").textContent = "Chyba: " + err.message;
+    }
+  });
+
+  $("#emailForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    $("#emailStatus").textContent = "Ukladám…";
+    try {
+      const updated = await api.changeEmail($("#newEmailInput").value.trim(), $("#emailPassInput").value);
+      state.profile = updated;
+      $("#emailPassInput").value = "";
+      renderProfilePage();
+      $("#emailStatus").textContent = "E-mail zmenený.";
+    } catch (err) {
+      $("#emailStatus").textContent = "Chyba: " + err.message;
+    }
+  });
+
+  $("#passForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    $("#passStatus").textContent = "Ukladám…";
+    try {
+      await api.changePassword($("#curPassInput").value, $("#newPassInput").value);
+      $("#curPassInput").value = "";
+      $("#newPassInput").value = "";
+      $("#passStatus").textContent = "Heslo zmenené.";
+    } catch (err) {
+      $("#passStatus").textContent = "Chyba: " + err.message;
+    }
+  });
 }
 
 function fillForm(p) {

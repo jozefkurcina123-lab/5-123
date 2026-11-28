@@ -5,12 +5,12 @@ import {$, $$} from "./util.js";
 import {initCalendar, renderCalendar} from "./views/calendar.js";
 import {initCart, loadCartForDay, updateCart} from "./views/cart.js";
 import {initMenu, loadMenu, renderMenu} from "./views/menu.js";
-import {initAuth} from "./views/profile.js";
+import {initAuth, renderProfilePage} from "./views/profile.js";
 import {loadReport} from "./views/report.js";
 import {clearResult, fillCanteenSelect, initRecommend} from "./views/recommend.js";
 
-// --- záložky: #/ = jedálny lístok, #/odporucanie = AI odporúčanie, #/report = mesačný report
-const PAGES = {"#/odporucanie": "ai", "#/report": "report"};
+// --- záložky: #/ = jedálny lístok, #/odporucanie = AI odporúčanie, #/report = mesačný report, #/profil = môj profil
+const PAGES = {"#/odporucanie": "ai", "#/report": "report", "#/profil": "profile"};
 const currentPage = () => PAGES[location.hash] || "menu";
 
 function route() {
@@ -18,8 +18,10 @@ function route() {
   $("#view-menu").hidden = page !== "menu";
   $("#view-ai").hidden = page !== "ai";
   $("#view-report").hidden = page !== "report";
+  $("#view-profile").hidden = page !== "profile";
   $$(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.page === page));
   if (page === "report") loadReport();
+  if (page === "profile") renderProfilePage();
 }
 
 /** Klik na nadpis = domovská obrazovka: jedálny lístok, predvolený deň, bez výsledkov. */
@@ -53,6 +55,7 @@ on(EVENTS.PROFILE_SELECTED, () => {
     updateCart();
   }
   if (currentPage() === "report") loadReport();
+  if (currentPage() === "profile") renderProfilePage();
   renderCalendar();
 });
 on(EVENTS.PURCHASES_CHANGED, () => { updateCart(); clearResult(); });  // odporúčanie treba prepočítať

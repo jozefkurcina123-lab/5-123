@@ -21,12 +21,22 @@
   <nav class="tabs">
     <a href="#/" data-page="menu">Jedálny lístok</a>
     <a href="#/odporucanie" data-page="ai">AI odporúčanie</a>
-    <a href="#/report" data-page="report">Mesačný report</a>
   </nav>
   <div class="user-bar" id="userBar">
-    <span id="userName" hidden></span>
-    <button type="button" id="logoutBtn" class="btn-ghost" hidden>Odhlásiť</button>
     <button type="button" id="loginBtn" class="btn-ghost">Prihlásiť sa</button>
+    <div class="profile-wrap" id="profileWrap" hidden>
+      <button type="button" class="profile-btn" id="profileBtn" aria-expanded="false">
+        <span class="avatar" id="userAvatar"></span>
+        <span id="userName"></span>
+        <span class="chev">▾</span>
+      </button>
+      <div class="profile-menu" id="profileMenu" hidden>
+        <a href="#/profil" data-close-menu>Môj profil</a>
+        <a href="#/report" data-close-menu>Mesačný report</a>
+        <hr>
+        <button type="button" id="logoutBtn" class="danger">Odhlásiť</button>
+      </div>
+    </div>
   </div>
 </header>
 <div class="auth-gate" id="authGate" hidden>
@@ -117,6 +127,7 @@
     <div id="view-menu"><div class="canteens" id="menu"></div></div>
     <div id="view-ai" hidden><div id="result"></div></div>
     <div id="view-report" hidden><div id="report"></div></div>
+    <div id="view-profile" hidden><div id="profileView"></div></div>
   </section>
 </main>
 

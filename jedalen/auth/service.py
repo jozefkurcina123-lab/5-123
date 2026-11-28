@@ -113,6 +113,35 @@ class AuthService:
     def rename(self, user: User, name: str) -> User:
         return self.users.rename(user.id, clean_name(name))
 
+    def change_email(self, user: User, new_email: str, password: str) -> User:
+        self._require_password(user, password)
+        email = normalize_email(new_email)
+        try:
+            return self.users.update_email(user.id, email)
+        except EmailTaken as e:
+            raise EmailAlreadyRegistered("Tento e-mail už používa iný účet.") from e
+
+    def change_password(self, user: User, current_password: str, new_password: str) -> None:
+        self._require_password(user, current_password)
+        if len(new_password) < MIN_PASSWORD_LENGTH:
+            raise InvalidInput(f"Heslo musí mať aspoň {MIN_PASSWORD_LENGTH} znakov.")
+        if len(new_password.encode()) > MAX_PASSWORD_BYTES:
+            raise InvalidInput("Heslo je príliš dlhé.")
+        self.users.update_password(user.id, hash_password(new_password))
+
+    def update_avatar(self, user: User, avatar_url: str | None) -> User:
+        if avatar_url is not None:
+            if not re.match(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$", avatar_url):
+                raise InvalidInput("Nepodporovaný formát obrázka (povolene: PNG, JPEG, WebP).")
+            if len(avatar_url) > 250_000:
+                raise InvalidInput("Obrázok je príliš veľký.")
+        return self.users.update_avatar(user.id, avatar_url)
+
+    def _require_password(self, user: User, password: str) -> None:
+        stored = self.users.password_hash(user.id)
+        if not verify_password(password, stored or DUMMY_HASH) or stored is None:
+            raise InvalidCredentials("Nesprávne aktuálne heslo.")
+
     def _open_session(self, user: User) -> str:
         token = secrets.token_urlsafe(32)
         expires = datetime.now(UTC) + timedelta(days=self.session_days)

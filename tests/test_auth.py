@@ -76,3 +76,23 @@ def test_auth_and_ownership_flow(pg_url):
         r = client.post("/api/auth/login", json={"email": email_b, "password": "heslo1234"})
         assert r.status_code == 200
         assert r.json()["email"] == email_b
+
+        # zmena avatara
+        assert client.put("/api/me/avatar", json={"avatar_url": "not-an-image"}).status_code == 422
+        r = client.put("/api/me/avatar", json={"avatar_url": "data:image/png;base64,AAAA"})
+        assert r.status_code == 200 and r.json()["avatar_url"] == "data:image/png;base64,AAAA"
+        r = client.put("/api/me/avatar", json={"avatar_url": None})
+        assert r.status_code == 200 and r.json()["avatar_url"] is None
+
+        # zmena e-mailu (zlé heslo -> 401, duplicitný -> 409, platný -> 200)
+        assert client.patch("/api/me/email", json={"email": f"new-{email_b}", "password": "zle"}).status_code == 401
+        assert client.patch("/api/me/email", json={"email": email_a, "password": "heslo1234"}).status_code == 409
+        new_email_b = f"new-{email_b}"
+        r = client.patch("/api/me/email", json={"email": new_email_b, "password": "heslo1234"})
+        assert r.status_code == 200 and r.json()["email"] == new_email_b
+
+        # zmena hesla
+        assert client.patch("/api/me/password", json={"current_password": "zle", "new_password": "noveheslo123"}).status_code == 401
+        assert client.patch("/api/me/password", json={"current_password": "heslo1234", "new_password": "noveheslo123"}).status_code == 200
+        client.post("/api/auth/logout")
+        assert client.post("/api/auth/login", json={"email": new_email_b, "password": "noveheslo123"}).status_code == 200
