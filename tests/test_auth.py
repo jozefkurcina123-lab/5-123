@@ -96,3 +96,12 @@ def test_auth_and_ownership_flow(pg_url):
         assert client.patch("/api/me/password", json={"current_password": "heslo1234", "new_password": "noveheslo123"}).status_code == 200
         client.post("/api/auth/logout")
         assert client.post("/api/auth/login", json={"email": new_email_b, "password": "noveheslo123"}).status_code == 200
+
+
+def test_recommend_rate_limit(pg_url):
+    settings = dataclasses.replace(load_settings(), database_url=pg_url, ai_rate_limit=2)
+    app = create_app(build_container(settings))
+    with TestClient(app) as client:
+        assert client.post("/api/recommend", json={"tier": "1"}).status_code == 200
+        assert client.post("/api/recommend", json={"tier": "1"}).status_code == 200
+        assert client.post("/api/recommend", json={"tier": "1"}).status_code == 429
