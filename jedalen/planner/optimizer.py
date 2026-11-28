@@ -48,6 +48,7 @@ class ComboSearch:
         has_main = any(it["role"] == Role.MAIN for it in self.candidates)
         # v kaviarni bez hlavných jedál (alebo bez dotácie) je jedlom aj bageta/panini
         self.main_roles = {Role.MAIN} if has_main and not allow_snacks else {Role.MAIN, Role.SNACK}
+        self._distinct_mains = len({it["name"] for it in self.candidates if self._is_main(it)})
 
     def best(self, target: Decimal, meals: int, top_n: int = 3) -> list[Combo]:
         """Najlepšie kombinácie so sumou >= target a presne `meals` hlavnými jedlami."""
@@ -67,7 +68,8 @@ class ComboSearch:
         if i == len(self.candidates) or count >= self._max_items:
             return
         item = self.candidates[i]
-        for qty in range(MAX_QTY.get(item["role"], 1), 0, -1):
+        max_qty = 1 if self._is_main(item) and self._distinct_mains >= self._meals else MAX_QTY.get(item["role"], 1)
+        for qty in range(max_qty, 0, -1):
             new_total = total + qty * cents(item["price"])
             if new_total <= self._limit and count + qty <= self._max_items:
                 chosen.append((item, qty))
@@ -109,7 +111,7 @@ class ComboSearch:
     def _add_preference_utility(self, utility: float, chosen: Chosen) -> float:
         for item, qty in chosen:
             utility += (self.scores.score(item) - NEUTRAL) * (1.5 if qty == 2 else 1)  # neutrálna = 0
-            if qty == 2 and not self._is_main(item):
+            if qty == 2:
                 utility -= DUPLICATE_PENALTY
         return utility
 

@@ -50,3 +50,11 @@ def test_excluded_item_is_never_used():
     scores.exclude(MENU[1], "nie je vegetariánske")
     combos = ComboSearch(MENU, scores, PAIRS).best(D("4.20"), meals=1, top_n=20)
     assert combos and not any("Fliačky s kapustou 470g" in names(c) for c in combos)
+
+
+def test_two_meals_picks_distinct_mains():
+    combos = ComboSearch(MENU, ItemScores(), PAIRS).best(D("8.40"), meals=2, top_n=10)
+    assert combos
+    for c in combos:
+        mains = [(it["name"], q) for it, q in c.items if it["role"] == "main"]
+        assert len(mains) == 2 and all(q == 1 for _, q in mains)
