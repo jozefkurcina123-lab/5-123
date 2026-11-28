@@ -36,41 +36,6 @@ CREATE TABLE IF NOT EXISTS preferences (
     kcal_target       INTEGER NOT NULL DEFAULT 0
 );
 
--- Každý pokus o načítanie lístka (aj neúspešný) - dôkaz pre cache fallback a zmenu štruktúry webu.
-CREATE TABLE IF NOT EXISTS menu_snapshot (
-    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    date        DATE,                                    -- deň lístka (NULL ak sa nepodarilo zistiť)
-    scraped_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    raw_hash    TEXT,                                    -- sha256 stiahnutého HTML
-    status      TEXT NOT NULL CHECK (status IN ('live', 'cache', 'changed', 'failed')),
-    error       TEXT                                     -- dôvod pri cache/changed/failed (rozšírenie)
-);
-CREATE INDEX IF NOT EXISTS menu_snapshot_date ON menu_snapshot(date);
-
--- Položky lístka po dňoch a prevádzkach + AI anotácia (zrkadlo menu_cache.json a annotations_cache_v2.json).
-CREATE TABLE IF NOT EXISTS dish (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    date          DATE NOT NULL,
-    canteen       TEXT NOT NULL,
-    name          TEXT NOT NULL,
-    category      TEXT,                                  -- kategória z webu (rozšírenie)
-    role          TEXT,                                  -- soup | main | side | ... (rozšírenie)
-    price_cents   INTEGER,                               -- NULL = chýba cena (non-ideal D)
-    allergens     JSONB NOT NULL DEFAULT '[]',           -- z webu
-    type          TEXT,                                  -- AI: polievka | hlavné jedlo | ...
-    is_vegetarian BOOLEAN,
-    is_vegan      BOOLEAN,                               -- (rozšírenie)
-    protein_g     REAL,                                  -- odhad AI, nie peniaze
-    kcal          REAL,
-    is_eligible   BOOLEAN,                               -- dotovateľné (obal / PET = false)
-    needs_side    BOOLEAN,                               -- (rozšírenie)
-    confidence    REAL CHECK (confidence BETWEEN 0 AND 1),
-    ai_status     TEXT,                                  -- ok | low | unknown | NULL = ešte neanotované
-    snapshot_id   BIGINT REFERENCES menu_snapshot(id) ON DELETE SET NULL,
-    UNIQUE (date, canteen, name)
-);
-CREATE INDEX IF NOT EXISTS dish_name ON dish(name);
-
 CREATE TABLE IF NOT EXISTS basket (
     id                   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id              BIGINT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,

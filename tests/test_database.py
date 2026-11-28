@@ -1,6 +1,5 @@
 import threading
 
-import httpx
 import psycopg
 import pytest
 
@@ -9,21 +8,12 @@ from database import (
     Database,
     DatabaseUnavailable,
     LedgerRepository,
-    MenuStore,
     ProfileRepository,
     SchemaMismatch,
     seed_demo_data,
 )
 from database.repositories.profiles import write_prefs
-from jedalen.menu.service import MenuFileCache, MenuService, MenuUnavailable
 from jedalen.profiles import Prefs
-
-MENU = {"date": "2026-12-01", "canteens": [
-    {"name": "Jedáleň Jedlíkova 7", "items": [
-        {"id": "i1", "name": "Box na jedlo", "category": "Ostatné", "price": 0.4, "allergens": [], "role": "packaging"},
-        {"id": "i2", "name": "Kur.prsia 120g", "category": "Hlavné", "price": 3.8, "allergens": [], "role": "main"},
-        {"id": "i3", "name": "Šalát bez ceny", "category": "Šaláty", "price": None, "allergens": [], "role": "salad"},
-    ]}]}
 
 
 @pytest.fixture
@@ -138,69 +128,4 @@ def test_database_down_raises_unavailable():
     db = Database("postgresql://dotacka:dotacka@127.0.0.1:1/dotacka", timeout_s=1)
     with pytest.raises(DatabaseUnavailable), db.connect():
         pass
-    db.close()
-
-
-def test_dishes_upsert_and_annotations(db):
-    store = MenuStore(db)
-    sid = store.record_snapshot("2026-12-01", "2026-12-01T10:00:00", "live", "abc")
-    assert store.save_dishes(MENU, sid) == 3
-    changed = {**MENU, "canteens": [{**MENU["canteens"][0], "items": [{**MENU["canteens"][0]["items"][1], "price": 3.9}]}]}
-    store.save_dishes(changed, sid)
-    store.apply_annotations({"Kur.prsia 120g": {"type": "hlavné jedlo", "is_vegetarian": False, "is_vegan": False,
-                                                "protein_g": 30.0, "kcal": 250.0, "is_subsidy_eligible": True,
-                                                "needs_side": True, "confidence": 0.9, "status": "ok"}})
-    dishes = {d["name"]: d for d in store.dishes("2026-12-01")}
-    assert len(dishes) == 3
-    assert dishes["Kur.prsia 120g"]["price_cents"] == 390
-    assert dishes["Kur.prsia 120g"]["kcal"] == 250.0 and dishes["Kur.prsia 120g"]["needs_side"] is True
-    assert dishes["Šalát bez ceny"]["price_cents"] is None  # non-ideal D
-    assert dishes["Box na jedlo"]["ai_status"] is None  # ešte neanotované
-    assert dishes["Box na jedlo"]["date"] == "2026-12-01"
-
-
-def test_invalid_snapshot_status_rejected(db):
-    with pytest.raises(ValueError):
-        MenuStore(db).record_snapshot(None, "2026-12-01T10:00:00", "weird")
-
-
-def test_offline_menu_records_cache_snapshot(db, tmp_path):
-    cache = MenuFileCache(tmp_path / "menu_cache.json")
-    cache.save(None, {**MENU, "source": "live", "scraped_at": "2026-12-01T09:00:00"})
-    store = MenuStore(db)
-    menus = MenuService("http://invalid", cache, store=store)
-    menus.offline = True
-    assert menus.get()["source"] == "cache"
-    snap = store.snapshots()[0]
-    assert snap["status"] == "cache" and snap["date"] == "2026-12-01" and "výpadok" in snap["error"]
-
-
-def test_failed_menu_records_failed_snapshot(db, tmp_path):
-    store = MenuStore(db)
-    menus = MenuService("http://invalid", MenuFileCache(tmp_path / "none.json"), store=store)
-    menus.offline = True
-    with pytest.raises(MenuUnavailable):
-        menus.get()
-    assert store.snapshots()[0]["status"] == "failed"
-
-
-def test_live_menu_records_snapshot_and_dishes(db, tmp_path, monkeypatch):
-    html = '<div class="jedalen-small"></div>'
-    monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(200, text=html, request=httpx.Request("GET", a[0])))
-    monkeypatch.setattr("jedalen.menu.service.parse_menu", lambda text, date: {"date": MENU["date"], "days": [],
-                                                                                "canteens": MENU["canteens"]})
-    store = MenuStore(db)
-    MenuService("http://x", MenuFileCache(tmp_path / "c.json"), store=store).get()
-    snap = store.snapshots()[0]
-    assert snap["status"] == "live" and len(snap["raw_hash"]) == 64
-    assert len(store.dishes(MENU["date"])) == 3
-
-
-def test_database_down_does_not_break_menu(tmp_path):
-    cache = MenuFileCache(tmp_path / "menu_cache.json")
-    cache.save(None, {**MENU, "source": "live", "scraped_at": "2026-12-01T09:00:00"})
-    db = Database("postgresql://dotacka:dotacka@127.0.0.1:1/dotacka", timeout_s=1)
-    menus = MenuService("http://invalid", cache, store=MenuStore(db))
-    menus.offline = True
-    assert menus.get()["source"] == "cache"
     db.close()

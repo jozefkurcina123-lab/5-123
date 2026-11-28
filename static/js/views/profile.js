@@ -3,6 +3,7 @@
 import {api} from "../api.js";
 import {EVENTS, emit, state} from "../state.js";
 import {$, $$, selectSegment, store} from "../util.js";
+import {migrateGuestCart} from "./cart.js";
 
 const ALLERGENS = ["Obilniny (lepok)", "Kôrovce", "Vajcia", "Ryby", "Arašidy", "Sója", "Mlieko", "Orechy", "Zeler",
   "Horčica", "Sezam", "Oxid siričitý", "Vlčí bôb", "Mäkkýše"];
@@ -69,6 +70,7 @@ function showAuthErr(msg) {
 }
 
 function onSignedIn(user) {
+  migrateGuestCart(user.id);
   state.profile = user;
   closeAuthModal();
   $("#userName").hidden = false;
@@ -102,6 +104,10 @@ async function onAuthSubmit(e) {
     const user = authMode === "register"
       ? await api.register({email, name: $("#authName").value.trim(), password})
       : await api.login({email, password});
+    if (authMode === "register" && localStorage.getItem("dotacka:guest_prefs") !== null && state.guestPrefs) {
+      user.prefs = await api.savePrefs(state.guestPrefs);
+      localStorage.removeItem("dotacka:guest_prefs");
+    }
     $("#authPass").value = "";
     onSignedIn(user);
   } catch (err) {
