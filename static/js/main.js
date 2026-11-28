@@ -2,6 +2,7 @@
 
 import {EVENTS, on, state} from "./state.js";
 import {$, $$} from "./util.js";
+import {initCalendar, renderCalendar} from "./views/calendar.js";
 import {initCart, loadCartForDay, updateCart} from "./views/cart.js";
 import {initMenu, loadMenu, renderMenu} from "./views/menu.js";
 import {initAuth} from "./views/profile.js";
@@ -52,6 +53,7 @@ on(EVENTS.PROFILE_SELECTED, () => {
     updateCart();
   }
   if (currentPage() === "report") loadReport();
+  renderCalendar();
 });
 on(EVENTS.PURCHASES_CHANGED, () => { updateCart(); clearResult(); });  // odporúčanie treba prepočítať
 on(EVENTS.RECOMMENDED, renderMenu);  // prečiarknuté vylúčené a zvýraznený najlepší návrh
@@ -60,6 +62,7 @@ on(EVENTS.RECOMMENDED, renderMenu);  // prečiarknuté vylúčené a zvýraznen�
 initMenu();
 initCart();
 initRecommend();
+initCalendar();
 window.addEventListener("hashchange", route);
 $("#home").addEventListener("click", goHome);
 route();

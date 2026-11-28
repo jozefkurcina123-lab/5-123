@@ -34,4 +34,5 @@ export const api = {
   deletePurchase: id => request("DELETE", `/api/ledger/${id}`),
   recommend: body => request("POST", "/api/recommend", body),
   report: () => request("GET", "/api/report"),
+  calendar: () => request("GET", "/api/me/calendar"),
 };
