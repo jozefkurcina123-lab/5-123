@@ -35,23 +35,7 @@ CREATE TABLE IF NOT EXISTS preferences (
     one_meal_only     BOOLEAN NOT NULL DEFAULT false,
     allergens         JSONB NOT NULL DEFAULT '[]',       -- EU kódy alergénov [1, 7]
     kcal_target       INTEGER NOT NULL DEFAULT 0,
-    preferred_canteens JSONB NOT NULL DEFAULT '[]',      -- (+) názvy obľúbených jedální
-    auto_plan         TEXT NOT NULL DEFAULT 'off' CHECK (auto_plan IN ('off', 'review', 'auto'))  -- (+) plánovanie
-);
-
--- Plán obedov (automatické plánovanie, rozšírenie): jeden návrh na deň. 'proposed' čaká na schválenie,
--- 'approved' ide do kalendára, 'skipped' = v ten deň obed neplánujem. Nákup to NIE JE (ten je v ledger).
-CREATE TABLE IF NOT EXISTS meal_plan (
-    user_id       BIGINT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
-    date          DATE NOT NULL,
-    status        TEXT NOT NULL CHECK (status IN ('proposed', 'approved', 'skipped')),
-    choice        INTEGER NOT NULL DEFAULT 0,        -- poradie návrhu dňa (vymeniť = ďalší z top návrhov)
-    option_json   JSONB NOT NULL,                    -- jedlá, jedáleň, výživa (na zobrazenie a kalendár)
-    total_cents   INTEGER NOT NULL,
-    pay_cents     INTEGER NOT NULL,
-    subsidy_count INTEGER,
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (user_id, date)
+    preferred_canteens JSONB NOT NULL DEFAULT '[]'       -- (+) názvy obľúbených jedální
 );
 
 CREATE TABLE IF NOT EXISTS basket (

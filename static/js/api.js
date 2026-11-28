@@ -39,9 +39,5 @@ export const api = {
   deletePurchase: id => request("DELETE", `/api/ledger/${id}`),
   recommend: body => request("POST", "/api/recommend", body),
   report: () => request("GET", "/api/report"),
-  calendar: () => request("GET", "/api/me/calendar"),
   nutrition: date => request("GET", "/api/nutrition" + query({date})),
-  plan: () => request("GET", "/api/plan"),
-  planAction: (date, action) => request("POST", `/api/plan/${date}/${action}`),
-  planApproveAll: () => request("POST", "/api/plan/approve-all"),
 };

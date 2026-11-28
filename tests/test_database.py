@@ -9,7 +9,6 @@ from database import (
     Database,
     DatabaseUnavailable,
     LedgerRepository,
-    PlanRepository,
     ProfileRepository,
     SchemaMismatch,
     seed_demo_data,
@@ -184,35 +183,21 @@ def test_v5_database_is_migrated_without_data_loss(pg_url, uid):
     assert (prefs.diet, prefs.preferred_canteens) == ("vegan", [])
 
 
-def test_v6_database_is_migrated_to_auto_plan(pg_url, uid):
-    with psycopg.connect(pg_url, autocommit=True) as con:  # stav pred v7: bez auto_plan a bez meal_plan
-        con.execute("ALTER TABLE preferences DROP COLUMN auto_plan")
-        con.execute("DROP TABLE meal_plan")
-        con.execute("UPDATE schema_meta SET version = 6")
+def test_v7_database_drops_meal_planning(pg_url, uid):
+    """Plánovanie obedov sme odstránili: v7 (auto_plan + meal_plan) sa zmigruje na v8 bez nich, ostatné dáta ostanú."""
+    with psycopg.connect(pg_url, autocommit=True) as con:  # stav v7
+        con.execute("ALTER TABLE preferences ADD COLUMN auto_plan TEXT NOT NULL DEFAULT 'off'")
+        con.execute("CREATE TABLE meal_plan (user_id BIGINT, date DATE)")
+        con.execute("UPDATE schema_meta SET version = 7")
         con.execute("INSERT INTO preferences(user_id, diet) VALUES (%s, 'vegan')", (uid,))
     db = Database(pg_url)
-    _, _, prefs = ProfileRepository(db).get(uid)
-    assert (prefs.diet, prefs.auto_plan) == ("vegan", "off")
-    PlanRepository(db).save(uid, "2026-12-01", "proposed", 0, {"items": [], "total": 4.30, "pay": 1.90})
+    assert ProfileRepository(db).get(uid)[2].diet == "vegan"
+    with db.connect() as con:
+        assert con.execute("SELECT version FROM schema_meta").fetchone()["version"] == SCHEMA_VERSION
+        assert con.execute("SELECT to_regclass('public.meal_plan') AS t").fetchone()["t"] is None
+        assert not con.execute("SELECT 1 FROM information_schema.columns WHERE table_name = 'preferences' "
+                               "AND column_name = 'auto_plan'").fetchone()
     db.close()
-
-
-def test_plan_roundtrip_in_cents_and_status_changes(db, uid):
-    plans = PlanRepository(db)
-    opt = {"items": [{"id": "i1", "name": "Rizoto", "qty": 1, "price": 3.80}], "canteen": "J7",
-           "total": 4.30, "pay": 1.90, "subsidies": 1}
-    plans.save(uid, "2026-12-01", "proposed", 0, opt)
-    plans.save(uid, "2026-12-02", "proposed", 0, opt)
-    with db.connect() as con:
-        row = con.execute("SELECT total_cents, pay_cents FROM meal_plan WHERE date='2026-12-01'").fetchone()
-    assert (row["total_cents"], row["pay_cents"]) == (430, 190)
-    plans.set_status(uid, "2026-12-01", "approved")
-    plans.drop_proposed(uid, "2026-12-01")                    # zmena preferencií: čakajúci deň zmizne
-    assert {d: r["status"] for d, r in plans.range(uid, "2026-12-01", "2026-12-31").items()} == {"2026-12-01": "approved"}
-    assert plans.range(uid, "2026-12-01", "2026-12-01")["2026-12-01"]["option"]["items"][0]["name"] == "Rizoto"
-    with db.connect() as con:
-        write_prefs(con, uid, Prefs(auto_plan="auto"))
-    assert ProfileRepository(db).get(uid)[2].auto_plan == "auto"
 
 
 def test_preferred_canteens_roundtrip(db, uid):

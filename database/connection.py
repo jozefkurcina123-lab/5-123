@@ -14,14 +14,17 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 log = logging.getLogger(__name__)
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 7  # 1-2 = pôvodná SQLite schéma, 3 = PostgreSQL, 4 = účty a relácie, 5 = avatar_url,
-                    # 6 = preferences.preferred_canteens, 7 = preferences.auto_plan + meal_plan
+SCHEMA_VERSION = 8  # 1-2 = pôvodná SQLite schéma, 3 = PostgreSQL, 4 = účty a relácie, 5 = avatar_url,
+                    # 6 = preferences.preferred_canteens, 7 = preferences.auto_plan + meal_plan,
+                    # 8 = plánovanie obedov odstránené (bez auto_plan a meal_plan)
 # bezpečné migrácie bez straty dát: verzia -> SQL, ktoré ju posunie o 1 vyššie
 MIGRATIONS = {
     5: "ALTER TABLE preferences ADD COLUMN IF NOT EXISTS preferred_canteens JSONB NOT NULL DEFAULT '[]'",
     # tabuľku meal_plan vytvorí schema.sql (CREATE TABLE IF NOT EXISTS), tu stačí nový stĺpec
     6: "ALTER TABLE preferences ADD COLUMN IF NOT EXISTS auto_plan TEXT NOT NULL DEFAULT 'off' "
        "CHECK (auto_plan IN ('off', 'review', 'auto'))",
+    # plánovanie obedov (a kalendár) sme z appky odstránili: stĺpec aj tabuľku zahodíme
+    7: "ALTER TABLE preferences DROP COLUMN IF EXISTS auto_plan; DROP TABLE IF EXISTS meal_plan",
 }
 INIT_LOCK_ID = 727_001  # pg_advisory_xact_lock: dva procesy naraz neinicializujú/neseedujú dvakrát
 

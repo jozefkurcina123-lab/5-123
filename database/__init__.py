@@ -7,7 +7,6 @@ from .connection import SCHEMA_VERSION, Database, DatabaseUnavailable, SchemaMis
 from .repositories import (
     EmailTaken,
     LedgerRepository,
-    PlanRepository,
     ProfileRepository,
     SessionRepository,
     User,
@@ -21,7 +20,6 @@ __all__ = [
     "DatabaseUnavailable",
     "EmailTaken",
     "LedgerRepository",
-    "PlanRepository",
     "ProfileRepository",
     "SchemaMismatch",
     "SessionRepository",

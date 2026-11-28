@@ -10,7 +10,7 @@ values, helping students build optimal meals in just two clicks while maximizing
 
 AI asistent pre jedálne TUKE: z denného lístka poskladá jedlo tak, aby študent naplno využil dotáciu
 (4,20 € → 2,40 €, 8,40 € → 4,80 €, ...). Špecifikácia: [`documentation.md`](documentation.md).
-Ranná príprava lístka, kalendár obedov, verejná adresa a ďalší plán: [`docs/automatizacia-a-nasadenie.md`](docs/automatizacia-a-nasadenie.md).
+Ranná príprava lístka, verejná adresa a ďalší plán: [`docs/automatizacia-a-nasadenie.md`](docs/automatizacia-a-nasadenie.md).
 
 ## Rýchly štart (Docker — odporúčané)
 
@@ -104,9 +104,6 @@ docker compose up -d --build
 | `TZ` | nie | `Europe/Bratislava` (v Dockeri) |
 | `PREFETCH_TIMES` | nie | `06:30,10:00` — kedy (pracovné dni) server sám pripraví lístok + AI anotácie; `off` = iba pri štarte |
 
-| `PUBLIC_URL` | nie (na serveri áno) | adresa z požiadavky — verejná adresa appky pre odkaz na kalendár |
-| `CALENDAR_SECRET` | nie | vygeneruje sa do `data/calendar_secret` — kľúč na podpis odkazov na kalendár |
-| `CALENDAR_LUNCH` | nie | `11:30` — čas obeda v kalendári (pripomienka 15 min vopred) |
 
 Server pri štarte a v časy `PREFETCH_TIMES` sám načíta lístok a predpočíta AI anotácie a párovanie príloh,
 takže študent po otvorení aplikácie na AI nečaká. Stav poslednej prípravy: `http://localhost:8000/healthz`.
@@ -119,17 +116,6 @@ Bez API kľúča aplikácia beží, ale jedlá bez uloženej anotácie budú ma�
   (vypnutie: `on=false`). Aplikácia prepne na `data/menu_cache.json` a do `menu_snapshot` zapíše `cache`.
 - Výpadok databázy: `docker compose stop db`. Profily, košík a report vrátia 503, lístok funguje ďalej.
   Po `docker compose start db` sa aplikácia pripojí sama.
-
-## Kalendár obedov
-
-Študent si raz pridá osobný odkaz do Google / Apple / Outlook kalendára a každý pracovný deň mu tam
-pribudne návrh obeda podľa jeho preferencií (napr. „Obed: Rizoto · zaplatíš 1,90 €“), na všetky dni,
-na ktoré je zverejnený lístok. Je to iba návrh (Draft): do evidencie sa nič nezapíše bez potvrdenia v appke.
-
-- Odkaz prihláseného používateľa: `GET /api/me/calendar` → `url`, `webcal`, `download`.
-- Kalendár: `GET /api/calendar/<token>.ics` (token je podpísaný, bez prihlásenia; neplatný → 404).
-- Google kalendár si odkaz sťahuje zo svojich serverov, takže appka musí byť dostupná z internetu
-  (`PUBLIC_URL`). Lokálne na demo stačí stiahnuť súbor (`?download=1`) a importovať ho do kalendára.
 
 ## Stack
 

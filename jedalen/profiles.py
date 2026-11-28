@@ -21,7 +21,6 @@ class Prefs(BaseModel):
     allergens: list[int] = []
     kcal_target: int = Field(0, ge=0, le=6000)             # mäkký cieľ
     preferred_canteens: list[str] = Field(default_factory=list, max_length=20)  # návrhy z nich idú prvé
-    auto_plan: Literal["off", "review", "auto"] = "off"   # automatické plánovanie obedov na týždeň
 
 
 class ProfileNotFound(Exception):

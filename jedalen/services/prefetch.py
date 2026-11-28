@@ -23,7 +23,7 @@ from ..menu.service import MenuService
 log = logging.getLogger(__name__)
 
 WORKDAYS = frozenset(range(5))  # pondelok-piatok (jedálne cez víkend nevaria)
-AHEAD_DAYS = 4                  # + dnešok = 5 dní, ako kalendár obedov
+AHEAD_DAYS = 4                  # + dnešok = 5 dní dopredu (prepínanie dní v lístku je potom okamžité)
 
 
 def parse_times(spec: str) -> tuple[clock, ...]:
@@ -91,7 +91,7 @@ class MenuPrefetcher:
             status.ok, status.date, status.source = True, data["date"], data.get("source")
             status.items = len(items)
             status.unknown_macros = sum(it["ai"].get("status") == "unknown" for it in items)
-            if date is None:  # ďalšie zverejnené dni (kalendár obedov ich ukazuje dopredu)
+            if date is None:  # ďalšie zverejnené dni (aby bol lístok pripravený aj na ne)
                 status.ahead = self._warm_ahead(data)
             log.info("prefetch: %s (%s) - %d položiek, %d bez makier, +%d dní dopredu, %.1f s", status.date,
                      status.source, status.items, status.unknown_macros, status.ahead, time.time() - started)

@@ -12,7 +12,6 @@ from ..auth.service import TooManyAttempts
 from ..auth.throttle import LoginThrottle
 from ..container import Container
 from ..profiles import Prefs
-from ..services.planning import PlanError
 from ..services.recommend import Request as RecommendInput
 from .deps import COOKIE_NAME, current_user_dependency, optional_user_dependency
 from .schemas import (
@@ -83,9 +82,7 @@ def build_router(c: Container) -> APIRouter:
 
     @api.put("/me/preferences")
     def save_preferences(prefs: Prefs, user: User = Depends(me)):
-        saved = c.preferences.save_prefs(user.id, prefs)
-        c.planner.preferences_changed(user.id)  # neschválené návrhy plánu sa vyskladajú podľa nových preferencií
-        return saved
+        return c.preferences.save_prefs(user.id, prefs)
 
     # --- jedálny lístok (verejný, je to verejný web TUKE)
     @api.get("/menu")
@@ -157,42 +154,6 @@ def build_router(c: Container) -> APIRouter:
         """Zjedené kcal a bielkoviny (z potvrdených nákupov, odhad AI): deň + posledných 7 dní.
         Neplatný dátum odmietne FastAPI (422), nikdy nespadne."""
         return c.nutrition.overview(user.id, date.isoformat())
-
-    # --- automatické plánovanie obedov na týždeň (režim je v preferenciách: auto_plan)
-    @api.get("/plan")
-    def plan_week(user: User = Depends(me)):
-        return c.planner.week(user.id)
-
-    @api.post("/plan/approve-all")
-    def plan_approve_all(user: User = Depends(me)):
-        return c.planner.approve_all(user.id)
-
-    @api.post("/plan/{day}/{action}")
-    def plan_action(day: Date, action: str, user: User = Depends(me)):
-        """action: approve (schváliť) | swap (iný návrh) | skip (v ten deň nie)."""
-        actions = {"approve": c.planner.approve, "swap": c.planner.swap, "skip": c.planner.skip}
-        if action not in actions:
-            raise PlanError("Neznáma akcia.")
-        return actions[action](user.id, day.isoformat())
-
-    # --- kalendár obedov (odber v Google / Apple / Outlook kalendári)
-    def base_url(request: Request) -> str:
-        return c.settings.public_url or str(request.base_url).rstrip("/")
-
-    @api.get("/me/calendar")
-    def my_calendar(request: Request, user: User = Depends(me)):
-        """Osobný odkaz na kalendár; študent si ho raz pridá a návrhy obedov mu chodia samé."""
-        url = f"{base_url(request)}/api/calendar/{c.calendar.token(user.id)}.ics"
-        return {"url": url, "webcal": "webcal://" + url.split("://", 1)[1], "download": url + "?download=1"}
-
-    @api.get("/calendar/{token}.ics", include_in_schema=False)
-    def calendar_feed(token: str, request: Request, download: bool = False):
-        """Verejné (kalendár sa nevie prihlásiť) - autorizuje podpísaný token v odkaze."""
-        body = c.calendar.feed(token, base_url(request))
-        disposition = "attachment" if download else "inline"
-        return Response(body, media_type="text/calendar; charset=utf-8",
-                        headers={"Content-Disposition": f'{disposition}; filename="obedy-dotacka.ics"',
-                                 "Cache-Control": "no-cache"})
 
     # --- demo pomôcky
     if c.settings.demo_mode:

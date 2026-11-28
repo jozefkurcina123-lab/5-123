@@ -283,17 +283,6 @@ details.why .muted { color: var(--muted); }
 .timeline .rail.off::before { content: ""; position: absolute; inset: 0; background: var(--muted); opacity: .4; }
 .timeline .rail .closed { position: relative; color: var(--bad); font-size: 12px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
 
-/* ---------- kalendár obedov ---------- */
-.cal-h { margin: 0 0 4px; font-size: 15px; }
-.cal-add { display: block; text-align: center; text-decoration: none; margin-top: 12px; }
-.cal-row { display: flex; gap: 8px; margin-top: 8px; }
-.cal-row .cal-btn { flex: 1; }
-.cal-btn { display: inline-block; text-align: center; text-decoration: none; margin-top: 8px; }
-.cal-row .cal-btn { margin-top: 0; }
-#calendarPanel .cal-url { width: 100%; box-sizing: border-box; margin-top: 8px; font-size: 12px; color: var(--muted); }
-.cal-help { margin-top: 10px; font-size: 13px; }
-.cal-help p { margin: 6px 0; }
-.cal-warn { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 8px 10px; }
 
 /* ---------- mobil: vzhľad appky (dolná navigácia, košík zdola, lístok bez vnorených scrollov) ---------- */
 .tabs .ti, .tabs .short, .mobile-only, .cart-bar, .sheet-backdrop { display: none; }
@@ -498,35 +487,6 @@ body[data-page="ai"] #nutritionPanel, body[data-page="profile"] #nutritionPanel 
 .nut-stat small { display: block; font-size: 10px; line-height: 1.3; margin-top: 2px; }
 .nut-stat.warn-salt { background: var(--warn-soft); }
 .nut-stat.warn-salt b, .nut-stat.warn-salt small { color: var(--warn); }
-
-/* kalendár: hlavné tlačidlo podľa telefónu + druhá možnosť pod ním */
-.cal-alt { display: block; width: 100%; margin-top: 8px; padding: 10px; justify-content: center; }
-.cal-help .cal-row { margin-top: 10px; }
-
-/* ---------- plán na týždeň (automatické plánovanie) ---------- */
-body[data-page="profile"] #planPanel, body[data-page="report"] #planPanel { display: none; }
-.plan-mode { margin: 4px 0 6px; }
-.plan-days { list-style: none; padding: 0; margin: 10px 0 0; }
-.plan-days li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 9px 0;
-  border-top: 1px dashed var(--line); font-size: 13px; }
-.plan-days li:first-child { border-top: 0; }
-.plan-days li.skipped .plan-meal { opacity: .5; text-decoration: line-through; }
-.plan-day { font-size: 13px; padding-top: 1px; white-space: nowrap; }
-.plan-meal small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-.plan-st { font-style: normal; font-weight: 600; }
-.plan-st.wait { color: var(--warn); }
-.plan-st.ok { color: var(--accent); }
-.plan-st.off { color: var(--muted); }
-.plan-acts { display: inline-flex; gap: 4px; }
-.plan-acts button { width: 30px; height: 30px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
-  border-radius: 8px; cursor: pointer; font-size: 14px; line-height: 1; }
-.plan-acts button:hover { border-color: var(--accent); color: var(--accent); }
-.plan-all { margin-top: 10px; }
-#planPanel.busy { opacity: .6; pointer-events: none; }
-@media (max-width: 880px) { .plan-acts button { width: 36px; height: 36px; } }
-/* kalendár ako pokračovanie plánu */
-.plan-cal { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-.plan-cal .cal-h { font-size: 14px; }
 
 /* ---------- logo vľavo hore (namiesto textu) ---------- */
 .logo-img { display: block; width: 40px; height: 40px; border-radius: 11px; transition: transform .15s; }

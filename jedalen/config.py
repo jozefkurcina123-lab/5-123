@@ -25,9 +25,6 @@ class Settings:
     port: int
     prefetch_times: str    # kedy pripraviť lístok + AI na pozadí (pracovné dni), "off" = iba pri štarte
     menu_refresh_seconds: int  # ako často znova stiahnuť predvolený deň z jedalen.tuke.sk (0 = vypnuté)
-    calendar_secret: str   # podpis odkazov na kalendár; prázdne = vygeneruje sa a uloží do data/
-    calendar_lunch: str    # kedy je obed v kalendári (HH:MM)
-    public_url: str        # verejná adresa appky pre odkazy (za reverse proxy); prázdne = z požiadavky
     data_dir: Path        # cache lístka a AI výsledkov (nie databáza)
     static_dir: Path
     ai_rate_limit: int = 25  # max požiadaviek na /api/recommend za minútu na používateľa/IP (0 = vypnuté)
@@ -75,9 +72,6 @@ def load_settings(project_dir: Path = PROJECT_DIR) -> Settings:
         ai_rate_limit=int(os.environ.get("AI_RATE_LIMIT_PER_MIN", 25)),
         prefetch_times=os.environ.get("PREFETCH_TIMES", "06:30,10:00"),
         menu_refresh_seconds=int(os.environ.get("MENU_REFRESH_SECONDS", 60)),
-        calendar_secret=os.environ.get("CALENDAR_SECRET", ""),
-        calendar_lunch=os.environ.get("CALENDAR_LUNCH", "11:30"),
-        public_url=os.environ.get("PUBLIC_URL", "").rstrip("/"),
         data_dir=project_dir / "data",
         static_dir=project_dir / "static",
     )

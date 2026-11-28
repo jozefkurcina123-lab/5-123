@@ -23,7 +23,6 @@ DEMO_PREFS = {"diet": "vegetarian", "min_protein_g": 35, "max_budget": 6.0, "ski
               "one_meal_only": True, "dislikes": "", "allergens": [], "kcal_target": 0}
 RUNS = 3
 UI_CLICKS = 2         # „Vyskladaj mi jedlo“ + „Do košíka“ (static/js/views/recommend.js)
-CALENDAR_CLICKS = 0   # návrh príde sám do kalendára (jedalen/services/calendar.py)
 
 
 def call(base: str, method: str, path: str, body: dict | None = None) -> tuple[dict, float]:
@@ -82,7 +81,7 @@ Zmerané {datetime.now():%d.%m.%Y %H:%M} proti `{base}` · lístok na {first['me
 
 | Metrika | Pred (ručne) | Po (DoTácka) | Druh údaju |
 |---|---|---|---|
-| Kliknutia | ~12 | **{UI_CLICKS}** v appke · **{CALENDAR_CLICKS}** s kalendárom | Pred: odhad (spec) · Po: z kódu UI |
+| Kliknutia | ~12 | **{UI_CLICKS}** v appke | Pred: odhad (spec) · Po: z kódu UI |
 | Čakanie na výpočet (lístok → návrh → košík) | ~4 min ručného počítania | **{sec(median_warm)}** (prvé otvorenie dňa {sec(total(first))}) | Pred: odhad (spec) · Po: **merané** (čas servera, bez čítania a ťukania) |
 | Kombinácie na prepočítanie | {f"{combos:,}".replace(",", " ")} (1–3 položky z {items} jedál v {canteens} jedálňach) | **0** — optimalizátor ich prejde všetky | **Merané** na dnešnom lístku |
 | Ručné sčítania / porovnania s prahom | 5–8 | **0** — súčet, pásmo a doplatok vráti server | **Merané** (API vracia hotové čísla) |
