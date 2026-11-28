@@ -22,6 +22,10 @@ const query = params => {
 
 export const api = {
   me: () => request("GET", "/api/me"),
+  renameMe: name => request("PATCH", "/api/me", {name}),
+  changeEmail: (email, password) => request("PATCH", "/api/me/email", {email, password}),
+  changePassword: (current_password, new_password) => request("PATCH", "/api/me/password", {current_password, new_password}),
+  saveAvatar: avatar_url => request("PUT", "/api/me/avatar", {avatar_url}),
   login: body => request("POST", "/api/auth/login", body),
   register: body => request("POST", "/api/auth/register", body),
   logout: () => request("POST", "/api/auth/logout"),

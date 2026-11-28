@@ -19,16 +19,18 @@ class User:
     email: str | None
     name: str
     created_at: datetime
+    avatar_url: str | None = None
 
     def public(self) -> dict:
-        return {"id": self.id, "email": self.email, "name": self.name, "created_at": self.created_at.isoformat()}
+        return {"id": self.id, "email": self.email, "name": self.name,
+                "avatar_url": self.avatar_url, "created_at": self.created_at.isoformat()}
 
 
-_COLUMNS = "id, email, name, created_at"
+_COLUMNS = "id, email, name, avatar_url, created_at"
 
 
 def _user(row: dict) -> User:
-    return User(row["id"], row["email"], row["name"], row["created_at"])
+    return User(row["id"], row["email"], row["name"], row["created_at"], row.get("avatar_url"))
 
 
 class UserRepository:
@@ -54,10 +56,34 @@ class UserRepository:
                               (email,)).fetchone()
         return (_user(row), row["password_hash"]) if row else None
 
+    def password_hash(self, user_id: int) -> str | None:
+        with self.db.connect() as con:
+            row = con.execute('SELECT password_hash FROM "user" WHERE id = %s', (user_id,)).fetchone()
+        return row["password_hash"] if row else None
+
     def rename(self, user_id: int, name: str) -> User:
         with self.db.connect() as con:
             row = con.execute(f'UPDATE "user" SET name = %s WHERE id = %s RETURNING {_COLUMNS}',
                               (name, user_id)).fetchone()
+        return _user(row)
+
+    def update_email(self, user_id: int, email: str) -> User:
+        try:
+            with self.db.connect() as con:
+                row = con.execute(f'UPDATE "user" SET email = %s WHERE id = %s RETURNING {_COLUMNS}',
+                                  (email, user_id)).fetchone()
+        except errors.UniqueViolation as e:
+            raise EmailTaken(email) from e
+        return _user(row)
+
+    def update_password(self, user_id: int, password_hash: str) -> None:
+        with self.db.connect() as con:
+            con.execute('UPDATE "user" SET password_hash = %s WHERE id = %s', (password_hash, user_id))
+
+    def update_avatar(self, user_id: int, avatar_url: str | None) -> User:
+        with self.db.connect() as con:
+            row = con.execute(f'UPDATE "user" SET avatar_url = %s WHERE id = %s RETURNING {_COLUMNS}',
+                              (avatar_url, user_id)).fetchone()
         return _user(row)
 
 
@@ -74,7 +100,7 @@ class SessionRepository:
 
     def user_for(self, token_hash: str) -> User | None:
         with self.db.connect() as con:
-            row = con.execute('SELECT u.id, u.email, u.name, u.created_at FROM user_session s '
+            row = con.execute('SELECT u.id, u.email, u.name, u.avatar_url, u.created_at FROM user_session s '
                               'JOIN "user" u ON u.id = s.user_id '
                               'WHERE s.token_hash = %s AND s.expires_at > now()', (token_hash,)).fetchone()
         return _user(row) if row else None

@@ -14,7 +14,7 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 log = logging.getLogger(__name__)
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 4  # 1-2 = pôvodná SQLite schéma, 3 = PostgreSQL, 4 = účty a relácie (email, password_hash, user_session)
+SCHEMA_VERSION = 5  # 1-2 = pôvodná SQLite schéma, 3 = PostgreSQL, 4 = účty a relácie, 5 = avatar_url
 INIT_LOCK_ID = 727_001  # pg_advisory_xact_lock: dva procesy naraz neinicializujú/neseedujú dvakrát
 
 Seeder = Callable[[psycopg.Connection], None]

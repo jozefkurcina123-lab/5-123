@@ -12,7 +12,10 @@ from ..profiles import Prefs
 from ..services.recommend import Request as RecommendInput
 from .deps import COOKIE_NAME, current_user_dependency, optional_user_dependency
 from .schemas import (
+    AvatarRequest,
     CartRequest,
+    ChangeEmailRequest,
+    ChangePasswordRequest,
     LedgerEntry,
     LoginRequest,
     RecommendRequest,
@@ -59,6 +62,19 @@ def build_router(c: Container) -> APIRouter:
     @api.patch("/me")
     def rename_me(req: RenameRequest, user: User = Depends(me)):
         return profile_payload(c.auth.rename(user, req.name))
+
+    @api.patch("/me/email")
+    def change_email(req: ChangeEmailRequest, user: User = Depends(me)):
+        return profile_payload(c.auth.change_email(user, req.email, req.password))
+
+    @api.patch("/me/password")
+    def change_password(req: ChangePasswordRequest, user: User = Depends(me)):
+        c.auth.change_password(user, req.current_password, req.new_password)
+        return {"ok": True}
+
+    @api.put("/me/avatar")
+    def save_avatar(req: AvatarRequest, user: User = Depends(me)):
+        return profile_payload(c.auth.update_avatar(user, req.avatar_url))
 
     @api.put("/me/preferences")
     def save_preferences(prefs: Prefs, user: User = Depends(me)):

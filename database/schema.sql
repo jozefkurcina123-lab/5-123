@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS "user" (
     email         TEXT,
     name          TEXT NOT NULL,
     password_hash TEXT,
+    avatar_url    TEXT,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS user_email_key ON "user" (lower(email)) WHERE email IS NOT NULL;
