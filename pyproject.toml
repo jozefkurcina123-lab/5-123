@@ -1,0 +1,21 @@
+[project]
+name = "dotacka"
+version = "0.1.0"
+description = "AI asistent pre jedálne TUKE - skladá jedlo tak, aby si naplno využil študentskú dotáciu"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "beautifulsoup4",
+    "psycopg[binary]>=3.3.9",
+    "psycopg-pool>=3.3.3",
+    "pydantic>=2.14.4",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

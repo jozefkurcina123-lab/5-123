@@ -1,0 +1,43 @@
+# DoTácka: PostgreSQL + aplikácia. Spustenie: `docker compose up -d --build` (na notebooku aj na serveri).
+# Iba databáza pre lokálny vývoj: `docker compose up -d db`.
+name: dotacka
+
+services:
+  db:
+    image: postgres:17.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dotacka}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dotacka}
+      POSTGRES_DB: ${POSTGRES_DB:-dotacka}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro   # vytvorí aj testovaciu DB dotacka_test
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5442}:5432"         # iba localhost - na serveri nie je verejne dostupná
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dotacka}:${POSTGRES_PASSWORD:-dotacka}@db:5432/${POSTGRES_DB:-dotacka}
+      PORT: "8000"
+      TZ: ${TZ:-Europe/Bratislava}   # čas scrapovania lístka v UI = slovenský čas
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data   # JSON cache (lístok, AI anotácie) prežije rebuild
+
+volumes:
+  pgdata:
