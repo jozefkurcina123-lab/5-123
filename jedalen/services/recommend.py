@@ -86,7 +86,7 @@ class RecommendService:
         plans = self._tier_plans(req.tier, prefs, ctx)
         # ručný výber jedální vo "Viac možností" má prednosť pred obľúbenými z profilu
         preferred = [] if req.canteens else prefs.preferred_canteens
-        options = [opt for canteen in ctx.canteens if self._canteen_eligible(canteen, req, plans, preferred)
+        options = [opt for canteen in ctx.canteens if self._canteen_eligible(canteen, req, plans, preferred, ctx.scores)
                    for plan in plans for opt in self._options(canteen, plan, ctx)]
         has_prefs = bool(prefs.dislikes.strip() or req.craving.strip())
         options = rank_with_preferred(options, preferred, prefs, has_prefs, ctx.notices)
@@ -144,10 +144,12 @@ class RecommendService:
         return affordable
 
     @staticmethod
-    def _canteen_eligible(canteen: dict, req: Request, plans: list[TierPlan], preferred: list[str]) -> bool:
-        """Kaviarne bez hlavných jedál iba ak si ich používateľ vybral (ručne alebo ako obľúbenú)
-        alebo ide o návrh bez dotácie."""
-        return bool(req.canteens) or canteen["name"] in preferred or plans == [NO_SUBSIDY] or any(it["role"] == Role.MAIN for it in canteen["items"])
+    def _canteen_eligible(canteen: dict, req: Request, plans: list[TierPlan], preferred: list[str],
+                          scores: ItemScores) -> bool:
+        """Kaviarne bez hlavných jedál iba ak si ich používateľ vybral (ručne alebo ako obľúbenú),
+        ide o návrh bez dotácie alebo má položky, ktoré AI podľa chuti označila ako jedlo (zákusky)."""
+        return (bool(req.canteens) or canteen["name"] in preferred or plans == [NO_SUBSIDY]
+                or any(it["role"] == Role.MAIN or scores.is_craving_main(it) for it in canteen["items"]))
 
     # --- návrhy
     def _options(self, canteen: dict, plan: TierPlan, ctx: Context) -> list[dict]:
@@ -172,7 +174,7 @@ class RecommendService:
             "overshoot": float(total - target), "utility": round(combo.utility, 2),
             "rank": round(combo.utility, 2) / plan.meals,  # porovnateľné medzi stupňami: úžitok na 1 jedlo
             "items": [{**it, "qty": q, **_score_view(it, ctx.scores)} for it, q in combo.items],
-            **split_meals(combo.items, ctx.pairs),
+            **split_meals(combo.items, ctx.pairs, ctx.scores.as_main),
             "nutrition": nutrition(combo.items),
             "why": explain_option(combo.items, total + ctx.base, band, canteen, ctx.scores, ctx.pairs, ctx.menu),
             "base": float(ctx.base),

@@ -58,3 +58,43 @@ def test_two_meals_picks_distinct_mains():
     for c in combos:
         mains = [(it["name"], q) for it, q in c.items if it["role"] == "main"]
         assert len(mains) == 2 and all(q == 1 for _, q in mains)
+
+
+# --- chuť na sladké: AI označí zákusky ako jedlo (as_main), optimalizátor z nich poskladá obed
+SWEET_AI = {"status": "ok", "protein_g": 3, "kcal": 300, "confidence": 0.9}
+SWEETS = MENU + [{**item(i, n, p, "dessert"), "ai": SWEET_AI} for i, n, p in
+                 [("d1", "Jablkový závin 100g", 1.50), ("d2", "Venček čokoládový 110g", 2.00), ("d3", "Kiwi rez 90g", 2.30)]]
+
+
+def craving_scores(*ids, override_goals=False):
+    return ItemScores(scores={i: 9.0 for i in ids}, as_main=set(ids), override_goals=override_goals)
+
+
+def test_sweet_craving_builds_a_meal_from_desserts():
+    from jedalen.profiles import Prefs
+    scores = craving_scores("d1", "d2", "d3", override_goals=True)
+    best = ComboSearch(SWEETS, scores, PAIRS, Prefs(min_protein_g=35, one_meal_only=True)).best(D("4.20"), meals=1)[0]
+    assert all(it["role"] == "dessert" for it, _ in best.items)  # žiadne mäso so zeleninou
+    assert best.total_cents >= 420
+
+
+def test_without_ai_decision_desserts_are_never_a_meal():
+    combos = ComboSearch(SWEETS, ItemScores(), PAIRS).best(D("4.20"), meals=1, top_n=50)
+    assert combos and all(any(it["role"] == "main" for it, _ in c.items) for c in combos)
+
+
+def test_protein_goal_penalty_dropped_only_when_ai_overrides_it():
+    from jedalen.profiles import Prefs
+    search = lambda s: ComboSearch(SWEETS, s, PAIRS, Prefs(min_protein_g=80))
+    sweet = [(SWEETS[5], 1), (SWEETS[6], 1), (SWEETS[7], 1)]
+    assert search(craving_scores("d1", "d2", "d3"))._profile_penalties(sweet)[0] > 0
+    assert search(craving_scores("d1", "d2", "d3", override_goals=True))._profile_penalties(sweet) == []
+    meat = [(MENU[0], 1), (MENU[3], 1)]  # mäso nie je "jedlo z chuti" -> cieľ bielkovín platí aj pri override
+    assert search(craving_scores("d1", "d2", "d3", override_goals=True))._profile_penalties(meat)[0] > 0
+
+
+def test_craving_items_are_shown_as_their_own_meal():
+    from jedalen.planner.meals import split_meals
+    chosen = [(SWEETS[5], 1), (SWEETS[6], 1), (SWEETS[7], 1)]
+    out = split_meals(chosen, PAIRS, {"d1", "d2", "d3"})
+    assert [[it["id"] for it in meal] for meal in out["meals"]] == [["d1", "d2", "d3"]] and out["extras"] == []

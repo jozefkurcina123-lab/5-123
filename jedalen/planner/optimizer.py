@@ -22,6 +22,7 @@ PAIR_WEIGHT = 0.8           # klasické dvojice jedlo+príloha majú prednosť
 DUPLICATE_PENALTY = 1.5     # dve rovnaké polievky/prílohy sú zvláštne
 EXTRA_ITEM_PENALTY = 2.0    # "všetko v jednom jedle"
 MAX_NODES = 150_000         # strop prehľadávania pre 3-8 jedál (3-8 dotácií), inak by DFS explodovalo;
+CRAVING_PER_MEAL = 3        # sladký obed = 1-3 položky, ktoré AI podľa chuti označila ako jedlo
 EXACT_MEALS = 2             # 1-2 jedlá sa prehľadávajú úplne (presný výsledok ako doteraz)
 
 Chosen = list[tuple[dict, int]]  # [(položka, počet kusov)]
@@ -53,7 +54,7 @@ class ComboSearch:
         # obal ani zálohovaná PET fľaša sa do dotácie nepočítajú (non-ideal F) - nesmú "dorovnať" prah
         self.candidates = sorted((it for it in items if it["role"] != Role.PACKAGING and _subsidy_eligible(it)
                                   and scores.allowed(it)), key=lambda it: -it["price"])
-        has_main = any(it["role"] == Role.MAIN for it in self.candidates)
+        has_main = any(it["role"] == Role.MAIN or scores.is_craving_main(it) for it in self.candidates)
         # v kaviarni bez hlavných jedál (alebo bez dotácie) je jedlom aj bageta/panini
         self.main_roles = {Role.MAIN} if has_main and not allow_snacks else {Role.MAIN, Role.SNACK}
         self._distinct_mains = len({it["name"] for it in self.candidates if self._is_main(it)})
@@ -81,7 +82,8 @@ class ComboSearch:
         if i == len(self.candidates) or count >= self._max_items:
             return
         item = self.candidates[i]
-        max_qty = 1 if self._is_main(item) and self._distinct_mains >= self._meals else MAX_QTY.get(item["role"], 1)
+        many_mains = self._distinct_mains >= self._meals and not self._is_craving_main(item)
+        max_qty = 1 if self._is_main(item) and many_mains else MAX_QTY.get(item["role"], 1)
         for qty in range(max_qty, 0, -1):
             new_total = total + qty * cents(item["price"])
             if new_total <= self._limit and count + qty <= self._max_items:
@@ -106,19 +108,23 @@ class ComboSearch:
         self._results.append(Combo(utility, total, list(chosen)))
 
     def _is_main(self, item: dict) -> bool:
-        return item["role"] in self.main_roles
+        return item["role"] in self.main_roles or self._is_craving_main(item)
+
+    def _is_craving_main(self, item: dict) -> bool:
+        return self.scores.is_craving_main(item)
 
     def _is_valid_meal(self, chosen: Chosen) -> bool:
         """Štruktúra jedla: správny počet hlavných jedál, každé jedlo s prílohou má práve jednu,
         najviac jedna polievka/dezert/nápoj na jedlo, omáčka iba k mäsu s prílohou."""
         count = lambda pred: sum(q for it, q in chosen if pred(it))
-        meals = count(self._is_main)
+        craving = count(self._is_craving_main)
+        meals = count(lambda it: self._is_main(it) and not self._is_craving_main(it)) + craving_meals(craving)
         need_side = count(lambda it: self._is_main(it) and it.get("needs_side"))
         return (meals == self._meals
                 and count(lambda it: it["role"] == Role.SIDE) == need_side
                 and count(is_sauce) <= need_side
                 and count(lambda it: it["role"] == Role.SOUP) <= meals
-                and count(lambda it: it["role"] == Role.DESSERT) <= meals
+                and count(lambda it: it["role"] == Role.DESSERT and not self._is_craving_main(it)) <= meals
                 and count(lambda it: it["role"] == Role.DRINK) <= meals)
 
     def _add_preference_utility(self, utility: float, chosen: Chosen) -> float:
@@ -134,16 +140,22 @@ class ComboSearch:
             return []
         known = [(it["ai"], q) for it, q in chosen if has_macros(it.get("ai", {}))]
         penalties = []
-        if self.prefs.min_protein_g:
+        goals = not (self.scores.override_goals and any(self._is_craving_main(it) for it, _ in chosen))
+        if self.prefs.min_protein_g and goals:
             protein = sum(a["protein_g"] * q for a, q in known)
             penalties.append(max(0, self.prefs.min_protein_g - protein) / 5)  # každých 5 g pod cieľom = -1
-        if self.prefs.kcal_target:
+        if self.prefs.kcal_target and goals:
             penalties.append(abs(self.prefs.kcal_target - sum(a["kcal"] * q for a, q in known)) / 250)
         if self.prefs.one_meal_only:
             extras = sum(q for it, q in chosen if not self._is_main(it) and it["role"] != Role.SIDE
                          and not is_sauce(it))
             penalties.append(EXTRA_ITEM_PENALTY * extras)
         return penalties
+
+
+def craving_meals(count: int) -> int:
+    """Koľko jedál tvorí `count` položiek, ktoré AI označila ako jedlo (po CRAVING_PER_MEAL na jedlo)."""
+    return -(-count // CRAVING_PER_MEAL)
 
 
 def _unique_top(results: list[Combo], top_n: int) -> list[Combo]:

@@ -4,7 +4,7 @@ from __future__ import annotations
 from ..ai.annotator import UNKNOWN, has_macros
 from ..ai.pairing import PairScores, assign_sides
 from ..menu.roles import Role, is_sauce
-from .optimizer import Chosen, units
+from .optimizer import CRAVING_PER_MEAL, Chosen, units
 
 
 def nutrition(chosen: Chosen) -> dict:
@@ -24,12 +24,15 @@ def nutrition(chosen: Chosen) -> dict:
     }
 
 
-def split_meals(chosen: Chosen, pairs: PairScores) -> dict:
-    """{"meals": [[jedlo, príloha, omáčka], ...], "extras": [polievka, šalát, ...]}"""
+def split_meals(chosen: Chosen, pairs: PairScores, as_main: set[str] | frozenset[str] = frozenset()) -> dict:
+    """{"meals": [[jedlo, príloha, omáčka], ...], "extras": [polievka, šalát, ...]}
+    `as_main`: položky, ktoré AI podľa chuti označila ako jedlo (napr. zákusky) - tvoria vlastné jedlo."""
     all_units = units(chosen)
+    craving = [it for it in all_units if it["id"] in as_main]
+    all_units = _without(all_units, craving)
     # v kaviarni bez hlavných jedál hrá rolu jedla bageta/panini (rovnako ako v optimalizátore)
     mains = ([it for it in all_units if it["role"] == Role.MAIN]
-             or [it for it in all_units if it["role"] == Role.SNACK])
+             or ([] if craving else [it for it in all_units if it["role"] == Role.SNACK]))
     rest = _without(all_units, mains)
     sides = [it for it in rest if it["role"] == Role.SIDE]
     sauces = [it for it in rest if is_sauce(it)]
@@ -44,6 +47,7 @@ def split_meals(chosen: Chosen, pairs: PairScores) -> dict:
                 meal.append(sauces.pop(0))
         meals.append(meal)
     extras = _without(all_units, [it for meal in meals for it in meal])
+    meals += [craving[i:i + CRAVING_PER_MEAL] for i in range(0, len(craving), CRAVING_PER_MEAL)]
     return {"meals": [[_public(it) for it in meal] for meal in meals], "extras": [_public(it) for it in extras]}
 
 

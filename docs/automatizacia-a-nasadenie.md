@@ -160,6 +160,23 @@ python scripts/hassle_receipt.py https://….trycloudflare.com            # vere
 Posledné meranie: **8 454** kombinácií, ktoré by študent musel prepočítať, → **0**; čakanie na výpočet
 **0,08 s**; **2** kliky v appke. Stĺpec „Pred“ ostáva odhad zo špecifikácie a je tak označený.
 
+### Chuť na sladké = sladký obed (AI rozhoduje, čo je jedlo)
+
+Predtým optimalizátor vyžadoval v každom návrhu klasické hlavné jedlo (mäsité/bezmäsité) a zákusky bral iba
+ako doplnok. Pri chuti „niečo sladké“ preto stále ponúkal mäso s prílohou. Teraz o tom rozhoduje AI v tom
+istom volaní, ktoré hodnotí zhodu s chuťou (`jedalen/ai/preferences.py`):
+
+- `as_main` pri položke: podľa dnešnej chuti môže byť samotným obedom (zákusky, koláče, šišky...). Platí
+  iba vtedy, keď AI dá položke aj zhodu > 5. „Sladké na koniec“ znamená `false` (dezert ku klasickému obedu).
+- `override_goals`: chuť má dnes prednosť pred cieľmi profilu (bielkoviny, kcal). Penalizácia za málo
+  bielkovín sa potom pri sladkom obede nepočíta. Pri mäse platí ďalej.
+
+Optimalizátor (`planner/optimizer.py`) skladá jedno jedlo z 1–3 takých položiek (`CRAVING_PER_MEAL`), napr.
+2–3 zákusky v Libresse ≈ 4,20 € → 1 dotácia. Kaviareň bez hlavných jedál sa teraz ponúkne aj vtedy, keď
+v nej AI označila položky ako jedlo. Pri chybe AI alebo nevalidnom JSON všetko ostáva po starom (non-ideal C).
+Testy: `tests/test_optimizer.py` (sladký obed, cieľ bielkovín vs. override, rozdelenie na jedlá),
+`tests/test_sides.py` (parsovanie odpovede AI).
+
 ---
 
 ## 7. Sledovanie kalórií a makier

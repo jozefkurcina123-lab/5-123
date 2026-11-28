@@ -15,6 +15,11 @@ class ItemScores:
     scores: dict[str, float] = field(default_factory=dict)
     reasons: dict[str, str] = field(default_factory=dict)
     hard_excluded: set[str] = field(default_factory=set)  # vylúčené filtrom (nie len nízkou zhodou)
+    as_main: set[str] = field(default_factory=set)        # AI: podľa dnešnej chuti môže byť samotným jedlom
+    override_goals: bool = False                           # AI: dnešná chuť má prednosť pred cieľmi makier
+
+    def is_craving_main(self, item: dict) -> bool:
+        return item["id"] in self.as_main and self.allowed(item)
 
     def score(self, item: dict) -> float:
         return self.scores.get(item["id"], NEUTRAL)
@@ -60,10 +65,22 @@ def score_items(items: list[dict], prefs: Prefs, matcher, craving: str) -> ItemS
             result.exclude(it, reason)
         else:
             remaining.append(it)
-    for item_id, match in matcher.match(remaining, prefs.dislikes, craving).items():
+    found = matcher.match(remaining, prefs.dislikes, craving, _goals(prefs))
+    result.as_main, result.override_goals = found.as_main, found.override_goals
+    for item_id, match in found.scores.items():
         result.scores[item_id] = match
         if match == EXCLUDED:
             result.reasons[item_id] = "ide proti tvojim preferenciám (AI)"
         elif match <= 3:
             result.reasons[item_id] = "nesedí s tvojimi preferenciami (AI)"
     return result
+
+
+def _goals(prefs: Prefs) -> str:
+    """Mäkké nutričné ciele profilu ako text pre AI (aby vedela posúdiť, či chuť ide proti nim)."""
+    goals = []
+    if prefs.min_protein_g:
+        goals.append(f"aspoň {prefs.min_protein_g} g bielkovín")
+    if prefs.kcal_target:
+        goals.append(f"okolo {prefs.kcal_target} kcal")
+    return ", ".join(goals)
