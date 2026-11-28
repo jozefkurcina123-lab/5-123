@@ -164,9 +164,7 @@ async function loadAnnotations(date, quiet = false) {
     const d = await fetchAnnotations(date);
     if (date !== state.date) return;  // medzitým prepnutý deň
     state.annotations = d.items;
-    const unknown = Object.values(d.items).filter(a => a.status === "unknown").length;
-    $("#annStatus").textContent = "výživové hodnoty: odhad AI"
-      + (unknown ? ` · ${unknown} bez odhadu` : "");
+    $("#annStatus").textContent = "";  // "Odhad AI" je pri každom jedle; jedlá bez odhadu majú "neznáme makrá"
     renderMenu();
     emit(EVENTS.ANNOTATED);
   } catch (e) {
