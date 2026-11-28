@@ -55,7 +55,8 @@ pracovný deň pribudne návrh obeda podľa jeho preferencií, s pripomienkou 15
 | Formát | iCalendar (RFC 5545) písaný ručne, bez novej knižnice; overené parserom `icalendar` |
 | Kód | `jedalen/services/calendar.py`, endpointy v `jedalen/api/routes.py` |
 | Testy | `tests/test_calendar.py` (14 testov: token, formát, demo scenár 4,30 € → 1,90 €, diera v pásmach, …) |
-| Frontend | panel „Obedy v kalendári“ v ľavom stĺpci — `static/js/views/calendar.js` (`profile.js` nezmenený) |
+| Frontend | panel „Obedy v kalendári“ **navrchu Profilu** (pred preferenciami) — `static/js/views/calendar.js` |
+| Tlačidlá podľa zariadenia | Android / počítač: **„Pridať do Google Kalendára“** (`calendar.google.com/calendar/render?cid=webcal://…` — odber, Google ho sám obnovuje); iPhone / Mac: `webcal://` (Apple Kalendár, Outlook). Druhá možnosť je pod hlavným tlačidlom, stiahnutie `.ics` a kopírovanie odkazu pod „Iné možnosti“. Predtým bolo jediné tlačidlo `webcal://`, ktoré **Android Chrome ignoruje** — ťuknutie nerobilo nič. |
 
 ### Nastavenia
 

@@ -31,25 +31,29 @@ export async function renderCalendar() {
     const cal = await api.calendar();
     if (!state.profile) return;  // medzitým sa odhlásil
     const local = LOCAL_HOSTS.includes(new URL(cal.url).hostname);
+    // webcal:// otvorí iba iPhone/Mac a Outlook; Android Chrome ho ignoruje -> tam Google Kalendár (odber cez URL)
+    const google = `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(cal.webcal)}`;
+    const apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+    const googleBtn = cls => `<a class="${cls}" href="${esc(google)}" target="_blank" rel="noopener">Pridať do Google Kalendára</a>`;
+    const appleBtn = cls => `<a class="${cls}" href="${esc(cal.webcal)}">Pridať do Kalendára (iPhone, Mac, Outlook)</a>`;
     box.innerHTML = `
       <h3 class="cal-h">Obedy v kalendári</h3>
-      <p class="hint">Každý pracovný deň ti v kalendári pribudne návrh obeda podľa týchto preferencií,
-        s pripomienkou 15 min vopred. Je to len návrh, nákup potvrdzuješ v appke.</p>
-      <a class="go cal-add" href="${esc(cal.webcal)}">Pridať do kalendára</a>
-      <div class="cal-row">
-        <a class="btn-ghost cal-btn" href="${esc(cal.download)}" download="obedy-dotacka.ics">Stiahnuť .ics</a>
-        <button type="button" class="btn-ghost cal-btn" id="calCopy">Kopírovať odkaz</button>
-      </div>
-      <input class="cal-url" id="calUrl" type="text" readonly value="${esc(cal.url)}" aria-label="Odkaz na kalendár">
-      <p class="hint" id="calCopied" hidden>Odkaz skopírovaný.</p>
+      <p class="hint">Každý pracovný deň ti v kalendári pribudne návrh obeda podľa tvojich preferencií,
+        s pripomienkou 15 min vopred. Nastavíš raz, potom už nemusíš ani otvárať appku.</p>
+      ${apple ? appleBtn("go cal-add") + googleBtn("btn-ghost cal-btn cal-alt") : googleBtn("go cal-add") + appleBtn("btn-ghost cal-btn cal-alt")}
       <details class="cal-help">
-        <summary>Ako na to</summary>
-        <p><b>Google kalendár:</b> Ďalšie kalendáre → + → Z webovej adresy → vlož odkaz.</p>
-        <p><b>iPhone / Mac, Outlook:</b> stačí kliknúť na „Pridať do kalendára“.</p>
+        <summary>Iné možnosti</summary>
+        <div class="cal-row">
+          <a class="btn-ghost cal-btn" href="${esc(cal.download)}" download="obedy-dotacka.ics">Stiahnuť .ics</a>
+          <button type="button" class="btn-ghost cal-btn" id="calCopy">Kopírovať odkaz</button>
+        </div>
+        <input class="cal-url" id="calUrl" type="text" readonly value="${esc(cal.url)}" aria-label="Odkaz na kalendár">
+        <p class="hint" id="calCopied" hidden>Odkaz skopírovaný.</p>
+        <p><b>Ručne v Google Kalendári:</b> Ďalšie kalendáre → + → Z webovej adresy → vlož odkaz.</p>
         <p>Odkaz je osobný, nikomu ho neposielaj.</p>
       </details>
-      ${local ? `<p class="hint cal-warn">Appka beží lokálne, Google kalendár tento odkaz z internetu nedosiahne.
-        Na skúšku použi <b>Stiahnuť .ics</b> a súbor naimportuj.</p>` : ""}`;
+      ${local ? `<p class="hint cal-warn">Appka beží lokálne, Google Kalendár tento odkaz z internetu nedosiahne.
+        Na skúšku použi <b>Iné možnosti → Stiahnuť .ics</b>.</p>` : ""}`;
   } catch (e) {
     box.innerHTML = `<h3 class="cal-h">Obedy v kalendári</h3><p class="hint err">Odkaz sa nepodarilo načítať: ${esc(e.message)}</p>`;
   }

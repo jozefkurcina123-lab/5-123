@@ -344,7 +344,7 @@ details.why .muted { color: var(--muted); }
   body[data-page="report"] aside > .panel:not(#nutritionPanel),
   body[data-page="ai"] #prefsPanel, body[data-page="ai"] #calendarPanel,
   body[data-page="profile"] #askPanel { display: none; }
-  body[data-page="profile"] #page > section { order: -1; }  /* najprv profil, potom preferencie a kalendár */
+  /* Profil na mobile: najprv kalendár a preferencie (aside), účet (e-mail, heslo) až na konci */
   .profile-grid { grid-template-columns: 1fr; gap: 12px; }
   .profile-card { padding: 18px; }
 
@@ -472,3 +472,7 @@ body[data-page="ai"] #nutritionPanel, body[data-page="profile"] #nutritionPanel 
 .nut-stat small { display: block; font-size: 10px; line-height: 1.3; margin-top: 2px; }
 .nut-stat.warn-salt { background: var(--warn-soft); }
 .nut-stat.warn-salt b, .nut-stat.warn-salt small { color: var(--warn); }
+
+/* kalendár: hlavné tlačidlo podľa telefónu + druhá možnosť pod ním */
+.cal-alt { display: block; width: 100%; margin-top: 8px; padding: 10px; justify-content: center; }
+.cal-help .cal-row { margin-top: 10px; }
