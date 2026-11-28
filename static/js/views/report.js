@@ -2,7 +2,7 @@
 
 import {api} from "../api.js";
 import {state} from "../state.js";
-import {$, dayMonth, esc, eur} from "../util.js";
+import {$, bindChartTooltip, dayMonth, dayTooltip, esc, eur} from "../util.js";
 import {openAuthModal} from "./profile.js";
 
 const CHART_HEIGHT = 140;
@@ -43,23 +43,28 @@ function chart(r) {
   const bars = r.days.map(d => {
     const miss = missed.has(d.date);
     return `<div class="col ${d.future ? "future" : ""}" data-tip="${esc(barTooltip(d, miss))}">
-      <div class="stack" style="height:${CHART_HEIGHT}px;background:${gridlines}">${d.subsidies ? `<i style="height:${d.subsidies * unit}px"></i>` : ""}${miss ? `<b class="miss">!</b>` : ""}</div>
+      <div class="stack" style="height:${CHART_HEIGHT}px;background:${gridlines}">${bar(d, miss, unit)}</div>
       <span>${+d.date.split("-")[2]}</span></div>`;
   }).join("");
   const axis = Array.from({length: maxSubsidies}, (_, k) => `<span style="bottom:${(k + 1) * unit - 7}px">${k + 1}</span>`).join("");
   return `<div class="chart">
-    <div class="chart-h">Dotácie za pracovný deň <span class="hint">! = dotácia ušla o pár centov</span></div>
+    <div class="chart-h">Dotácie za pracovný deň <span class="hint"><i class="miss-key"></i>dotácia ušla o pár centov</span></div>
     <div class="plotwrap"><div class="yaxis" style="height:${CHART_HEIGHT}px">${axis}<span style="bottom:-7px">0</span></div>
     <div class="plot">${bars}</div></div>
-    <div class="tooltip" id="tip" hidden></div>
   </div>`;
 }
 
+/** Rovnaký tooltip ako v grafe týždňa (dátum, zaplatil, dotácia, objednávka) + „ušlo o pár centov“. */
+/** Stĺpec dňa: zelený = získané dotácie; červený = dotácia ušla o pár centov (výška = ako blízko bol k 4,20 €). */
+function bar(day, miss, unit) {
+  if (day.subsidies) return `<i style="height:${day.subsidies * unit}px"></i>`;
+  return miss ? `<i class="miss" style="height:${Math.round(day.eligible / MIN_THRESHOLD * unit)}px"></i>` : "";
+}
+
 function barTooltip(day, miss) {
-  if (day.future) return `${dayMonth(day.date)} · ešte nebolo`;
-  if (!day.eligible) return `${dayMonth(day.date)} · bez nákupu`;
-  const subsidies = `${day.subsidies} ${day.subsidies === 1 ? "dotácia" : "dotácie"}`;
-  return `${dayMonth(day.date)} · útrata ${eur(day.eligible)} · ${subsidies}${miss ? ` · ušla o ${eur(MIN_THRESHOLD - day.eligible)}` : ""}`;
+  if (day.future && !day.money?.total) return dayTooltip(day.date, null).replace("Bez nákupu", "Ešte nebolo");
+  return dayTooltip(day.date, day.money, day.items || [],
+    miss ? [`Dotácia ušla o ${eur(MIN_THRESHOLD - day.eligible)} (dotovateľná útrata ${eur(day.eligible)})`] : []);
 }
 
 function nearMissNote(r) {
@@ -75,15 +80,5 @@ function table(r) {
 }
 
 function bindTooltip() {
-  const plot = $("#report .plot"), tip = $("#tip");
-  plot.addEventListener("mousemove", e => {
-    const col = e.target.closest(".col");
-    if (!col) { tip.hidden = true; return; }
-    tip.hidden = false;
-    tip.textContent = col.dataset.tip;
-    const box = plot.parentElement.getBoundingClientRect();
-    tip.style.left = Math.min(e.clientX - box.left + 12, box.width - 220) + "px";
-    tip.style.top = (e.clientY - box.top - 36) + "px";
-  });
-  plot.addEventListener("mouseleave", () => tip.hidden = true);
+  bindChartTooltip($("#report"), ".plot .col");  // #report ostáva, obsah sa prekresľuje
 }

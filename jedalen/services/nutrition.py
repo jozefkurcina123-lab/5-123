@@ -13,6 +13,7 @@ from datetime import timedelta
 from database import LedgerRepository, ProfileRepository
 
 from ..ai.annotator import has_macros
+from .report import NO_PURCHASE, day_money
 
 WEEK_DAYS = 7
 
@@ -57,11 +58,14 @@ class NutritionService:
         last = Date.fromisoformat(date)
         first = last - timedelta(days=WEEK_DAYS - 1)
         eaten = self.ledger.eaten(uid, first.isoformat(), last.isoformat())
+        money = self.ledger.days(uid, first.isoformat(), last.isoformat())
         week = []
         for offset in range(WEEK_DAYS):
             day = (first + timedelta(days=offset)).isoformat()
             total = summarize([it for it in eaten if it["date"] == day], self.lookup)
-            week.append({"date": day, **{key: total[key] for key in NUTRIENTS}, "has_data": bool(total["items"])})
+            week.append({"date": day, **{key: total[key] for key in NUTRIENTS}, "has_data": bool(total["items"]),
+                         "items": [{"name": it["name"], "qty": it["qty"]} for it in total["items"]],
+                         "money": day_money(money.get(day, NO_PURCHASE))})
         active = [d for d in week if d["has_data"]]
         prefs = self.preferences.get(uid)[2]
         return {
