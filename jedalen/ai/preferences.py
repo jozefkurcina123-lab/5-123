@@ -6,11 +6,13 @@ from .client import LLMClient
 
 NEUTRAL = 5.0
 
-MATCH_SYSTEM = """Si asistent v študentskej jedálni TUKE. Dostaneš zoznam položiek z jedálneho lístka
-a to, čo používateľ napísal o svojich preferenciách. NEHODNOŤ, či je jedlo dobré alebo chutné.
-Pre KAŽDÚ položku urči iba zhodu s tým, čo používateľ napísal:
-- match: 0-10. 5 = preferencie sa tejto položky netýkajú. 6-10 = zodpovedá tomu, čo chce
-  (10 = presne to). 0-4 = ide proti tomu, čo napísal (0 = obsahuje niečo, čo nechce alebo nesmie).
+MATCH_SYSTEM = """Si asistent v študentskej jedálni TUKE. Dostaneš zoznam položiek z jedálneho lístka,
+zoznam vecí, ktoré používateľ NEMÁ RÁD, a jeho dnešnú chuť. NEHODNOŤ, či je jedlo dobré alebo chutné.
+Pre KAŽDÚ položku urči zhodu match (0-10):
+- 0 = obsahuje alebo súvisí s tým, čo používateľ NEMÁ RÁD (musí byť vylúčené).
+- 1-4 = čiastočne ide proti preferenciám.
+- 5 = neutrálne (netýka sa ani toho, čo nemá rád, ani dnešnej chuti).
+- 6-10 = zodpovedá dnešnej chuti (10 = presne to, čo chce).
 Skratky: Brav.=bravčové, Kur.=kuracie, Hov.=hovädzie, Pol.=polievka, Var.=varené, polot.=polotovar.
 Odpovedz IBA JSON: {"items":[{"id":"i1","match":5}]}"""
 
@@ -33,8 +35,8 @@ class PreferenceMatcher:
         for it in items:
             representative.setdefault(it["name"], it)
         lines = "\n".join(f'{it["id"]} | {it["category"]} | {it["name"]}' for it in representative.values())
-        user = (f"Dlhodobé preferencie: {dislikes or '(žiadne)'}\n"
-                f"Dnešná chuť: {craving or '(nič špecifické)'}\n\nPoložky (id | kategória | názov):\n{lines}")
+        user = (f"Čo používateľ NEMÁ RÁD (dať match 0): {dislikes or '(nič)'}\n"
+                f"Dnešná chuť (čo chce): {craving or '(nič špecifické)'}\n\nPoložky (id | kategória | názov):\n{lines}")
         try:
             parsed = {str(x["id"]): x for x in self.llm.complete_json(MATCH_SYSTEM, user).get("items", [])}
         except (ValueError, KeyError, TypeError):  # nevalidný JSON -> neutrálne
@@ -47,7 +49,7 @@ class PreferenceMatcher:
         aby AI netvrdila, že niečo v ponuke nie je. Prázdne pri chybe AI."""
         describe = lambda o: ", ".join(f'{i["qty"]}x {i["name"]}' for i in o["items"]) + f" ({o['canteen']})"
         alternatives = "\n".join(f"- {describe(o)}" for o in others if o is not option) or "-"
-        user = (f"Preferencie: {dislikes or '-'}; dnešná chuť: {craving or '-'}.\n"
+        user = (f"Čo nemá rád: {dislikes or '-'}; dnešná chuť: {craving or '-'}.\n"
                 f"VYBRANÝ návrh: {describe(option)}. Spolu {eur(option['total'])}, "
                 f"prah dotácie {eur(option['threshold'])}, vrátia {eur(option['refund'])}, "
                 f"reálne zaplatí {eur(option['pay'])}.\nOstatné návrhy (iba kontext):\n{alternatives}")
