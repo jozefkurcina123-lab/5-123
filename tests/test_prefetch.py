@@ -73,7 +73,7 @@ def test_run_once_never_raises():
 
 
 class LiveMenus:
-    """Predvolený deň z webu; raw_hash sa mení podľa toho, čo vráti `pages`."""
+    """Predvolený deň z webu; content_hash sa mení podľa toho, čo vráti `pages`, raw_hash vždy (ako na webe)."""
 
     def __init__(self, pages):
         self.pages = list(pages)
@@ -84,7 +84,7 @@ class LiveMenus:
         page = self.pages.pop(0)
         if isinstance(page, Exception):
             raise page
-        return {"date": "2026-11-30", "source": page.get("source", "live"), "raw_hash": page.get("hash"),
+        return {"date": "2026-11-30", "source": page.get("source", "live"), "content_hash": page.get("hash"), "raw_hash": str(len(self.calls)),
                 "error": page.get("error"), "canteens": [{"name": "Jedáleň A", "items": [{"name": "Rizoto"}]}]}
 
 
@@ -131,3 +131,13 @@ def test_menu_service_fresh_bypasses_memory_cache(tmp_path, monkeypatch):
     assert service.get()["raw_hash"] == "1"  # z pamäte
     assert service.get(fresh=True)["raw_hash"] == "2"
     assert service.get("2026-11-30")["raw_hash"] == "2"  # obnova aktualizovala aj kľúč podľa dátumu
+
+
+def test_content_hash_ignores_scrape_metadata_but_not_prices():
+    from jedalen.menu.service import content_hash
+
+    menu = {"date": "2026-11-30", "canteens": [{"name": "A", "items": [{"id": "i1", "name": "Rizoto", "price": "4.40"}]}]}
+    same = {**menu, "raw_hash": "iné HTML", "scraped_at": "2026-11-30T10:01:00", "source": "live"}
+    pricier = {"date": "2026-11-30", "canteens": [{"name": "A", "items": [{"id": "i1", "name": "Rizoto", "price": "4.60"}]}]}
+    assert content_hash(menu) == content_hash(same)
+    assert content_hash(menu) != content_hash(pricier)
