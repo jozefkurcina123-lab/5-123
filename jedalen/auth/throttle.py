@@ -31,3 +31,12 @@ class LoginThrottle:
     def reset(self, key: str) -> None:
         with self._lock:
             self._failures.pop(key, None)
+
+    def allow(self, key: str) -> bool:
+        """Atomický rate-limit: vráti True a započíta požiadavku, ak limit ešte nie je naplnený."""
+        with self._lock:
+            recent = self._recent(key)
+            if len(recent) >= self.max_failures:
+                return False
+            recent.append(self._clock())
+            return True
