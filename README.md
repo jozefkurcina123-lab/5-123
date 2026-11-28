@@ -112,6 +112,35 @@ Bez API kľúča aplikácia beží, ale jedlá bez uloženej anotácie budú ma�
 
 ## Demo
 
+### Demo účty a dáta (`jedalen/demo.py`)
+
+Naplní databázu tak, aby sa dali vyskúšať všetky funkcie: 3 demo účty, história nákupov za 3 mesiace
+a objednávky na nasledujúce dni s lístkom, ktoré vyskladá samotná appka (optimalizátor + AI, ako tlačidlo „Pridať nákup“).
+
+```bash
+docker compose exec app uv run --no-dev python -m jedalen.demo   # appka beží v Dockeri
+# alebo lokálne (stačí `docker compose up -d db` a LLM_API_KEY v .env):
+uv run python -m jedalen.demo
+```
+
+- Trvá asi 40 – 60 s. Na konci vypíše prehľad objednávok aj s dôvodmi, prečo ich appka vybrala, a uloží ho do
+  `data/demo_report.md` (v Dockeri `/app/data/demo_report.md`).
+- Dá sa spúšťať opakovane: demo účty sa zmažú (aj so všetkými dátami) a vytvoria nanovo s dátumami podľa dneška.
+  Iné účty sa nemenia.
+- Ak docker hlási `docker-credential-desktop: executable file not found`, pred príkazom spusti
+  `export PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.
+
+| E-mail | Heslo | Profil | Čo sa na ňom dá vyskúšať |
+|---|---|---|---|
+| demo1@tuke.sk | demo1234 | Vegetarián Viktor: vegetarián, bez polievok, min. 30 g bielkovín, 800 kcal, nemá rád huby, 2 obľúbené jedálne | dni „ušlo o pár centov“ v reporte, obľúbené jedálne v odporúčaní, objednávky na 3 dni |
+| demo2@tuke.sk | demo1234 | Hladná Hana: všetko, min. 50 g bielkovín, 1200 kcal, obľúbená Jedlíkova 7, stupeň 2 | dosiahnutý mesačný limit (non-ideal E), nákupy naprieč prevádzkami, nedotovateľná káva, objednávky na 5 dní |
+| demo3@tuke.sk | demo1234 | Šetrný Šimon: rozpočet max. 5 €, bez alergénu 7 (mlieko), všetko v jednom jedle, nemá rád pikantné | dni v diere tabuľky pásiem 15,80 € a 20,80 € (non-ideal A), rozpočet, alergény, objednávky na 2 dni |
+
+Každý účet má aj skutočné jedlá za posledných 5 pracovných dní (výživa, 7-dňový graf) a jeden ručný záznam
+v evidencii nákupov na vyskúšanie úpravy a mazania.
+
+### Výpadky
+
 - Výpadok webu jedálne (non-ideal B): `curl -X POST "localhost:8000/api/demo/offline?on=true"`
   (vypnutie: `on=false`). Aplikácia prepne na `data/menu_cache.json` a do `menu_snapshot` zapíše `cache`.
 - Výpadok databázy: `docker compose stop db`. Profily, košík a report vrátia 503, lístok funguje ďalej.
