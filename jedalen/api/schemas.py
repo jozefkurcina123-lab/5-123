@@ -53,3 +53,17 @@ class DemoLoginRequest(BaseModel):
 
 class RenameRequest(BaseModel):
     name: str = Field(max_length=200)
+
+
+class ChangeEmailRequest(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=2000)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(max_length=2000)
+    new_password: str = Field(max_length=2000)
+
+
+class AvatarRequest(BaseModel):
+    avatar_url: str | None = Field(None, max_length=260_000)

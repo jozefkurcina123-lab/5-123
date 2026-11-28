@@ -149,7 +149,7 @@ function cartHtml(c) {
     </div>
     ${c.gap ? gapVariants(c.gap) : tipsHtml(c)}
     <div class="hint">Dotácia očakávaná - pripíše sa po polnočnom reporte.</div>
-    <button class="buy" data-buy>Potvrdiť nákup (simulácia)</button>
+    <button class="buy" data-buy>Pridať nákup</button>
     <button class="clearcart" data-clear>Vyprázdniť košík</button>`;
 }
 

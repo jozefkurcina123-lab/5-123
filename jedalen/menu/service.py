@@ -14,7 +14,7 @@ import httpx
 from .parser import StructureChanged, parse_menu
 
 log = logging.getLogger(__name__)
-MEMORY_TTL_S = 600
+MEMORY_TTL_S = 60
 
 
 class MenuUnavailable(Exception):
