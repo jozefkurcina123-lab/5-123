@@ -7,6 +7,7 @@ import {initCart, loadCartForDay, updateCart} from "./views/cart.js";
 import {initMenu, loadMenu, renderMenu} from "./views/menu.js";
 import {initMobile} from "./views/mobile.js";
 import {loadNutrition, renderNutrition} from "./views/nutrition.js";
+import {initPlan, loadPlan, reloadPlanSoon} from "./views/plan.js";
 import {initAuth, renderPreferredCanteens, renderProfilePage} from "./views/profile.js";
 import {loadReport} from "./views/report.js";
 import {clearResult, fillCanteenSelect, initRecommend} from "./views/recommend.js";
@@ -58,7 +59,7 @@ on(EVENTS.MENU_LOADED, () => {
   updateCart();
 });
 on(EVENTS.CART_CHANGED, () => { renderMenu(); updateCart(); renderNutrition(); });
-on(EVENTS.PREFS_CHANGED, () => { renderMenu(); updateCart(); renderPrefsSummary(); renderNutrition(); });
+on(EVENTS.PREFS_CHANGED, () => { renderMenu(); updateCart(); renderPrefsSummary(); renderNutrition(); reloadPlanSoon(); });
 on(EVENTS.PROFILE_SELECTED, () => {
   loadCartForDay();
   clearResult();
@@ -73,6 +74,7 @@ on(EVENTS.PROFILE_SELECTED, () => {
   renderCalendar();
   renderPrefsSummary();
   loadNutrition();
+  loadPlan();
 });
 on(EVENTS.PURCHASES_CHANGED, () => { updateCart(); clearResult(); loadNutrition(); });  // odporúčanie treba prepočítať
 on(EVENTS.RECOMMENDED, renderMenu);
@@ -84,6 +86,7 @@ initMenu();
 initCart();
 initRecommend();
 initCalendar();
+initPlan();
 initMobile();
 window.addEventListener("hashchange", route);
 $("#home").addEventListener("click", goHome);

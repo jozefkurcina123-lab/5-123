@@ -1,6 +1,6 @@
 # Databáza DoTácky — aktuálny stav
 
-> **PostgreSQL 17** · schéma **verzia 3** (`SCHEMA_VERSION` v `connection.py`) · beží v Dockeri (`docker-compose.yml`, služba `db`)
+> **PostgreSQL 17** · schéma **verzia 7** (`SCHEMA_VERSION` v `connection.py`) · beží v Dockeri (`docker-compose.yml`, služba `db`)
 > Zdroj pravdy pre schému: [`schema.sql`](schema.sql). Pri zmene schémy aktualizuj aj tento súbor.
 
 ## Spustenie a pripojenie
@@ -50,6 +50,7 @@ database/
   repositories/
     profiles.py           ProfileRepository   -> "user", preferences
     ledger.py             LedgerRepository    -> ledger, basket
+    plans.py              PlanRepository      -> meal_plan (automatické plánovanie obedov)
     menu_store.py         MenuStore           -> menu_snapshot, dish
   README.md               tento súbor
 ```
@@ -97,6 +98,19 @@ Stĺpce označené **(+)** nie sú v spec kap. 10, sú to rozšírenia. Všetky 
 | allergens | JSONB | EU kódy alergénov, napr. `[1, 7]` |
 | kcal_target | INTEGER | mäkký cieľ |
 | preferred_canteens **(+)** | JSONB | názvy obľúbených jedální; odporúčanie z nich ukáže návrhy ako prvé |
+| auto_plan **(+)** | TEXT | automatické plánovanie: `off` / `review` (navrhni, ja schválim) / `auto` (CHECK) |
+
+### `meal_plan` **(+)** — plán obedov na týždeň (automatické plánovanie)
+Jeden návrh na používateľa a deň. **Nie je to nákup** — nákup je až v `ledger` / `basket` po potvrdení.
+| stĺpec | typ | popis |
+|---|---|---|
+| user_id, date | BIGINT → "user", DATE | spolu PRIMARY KEY |
+| status | TEXT | `proposed` (čaká na schválenie) / `approved` (ide do kalendára) / `skipped` (v ten deň nie) — CHECK |
+| choice | INTEGER | poradie návrhu optimalizátora (tlačidlo „vymeniť“ posúva na ďalší) |
+| option_json | JSONB | jedlá (id, názov, počet, cena), jedáleň, doplatok, výživa — na zobrazenie a do kalendára |
+| total_cents, pay_cents | INTEGER | súčet a doplatok v centoch |
+| subsidy_count | INTEGER | počet dotácií návrhu |
+| updated_at | TIMESTAMPTZ | |
 
 ### `menu_snapshot` — každé načítanie lístka
 | stĺpec | typ | popis |
@@ -190,3 +204,4 @@ migráciu (`ALTER TABLE ...`) a potom zvýšiť verziu v `schema_meta`.
 | 4 | účty a relácie |
 | 5 | `"user".avatar_url` |
 | 6 | `preferences.preferred_canteens`; databáza v5 sa zmigruje automaticky (`MIGRATIONS` v `connection.py`) |
+| 7 | `preferences.auto_plan` + tabuľka `meal_plan` (automatické plánovanie); v6 sa zmigruje automaticky, bez `down -v` |
