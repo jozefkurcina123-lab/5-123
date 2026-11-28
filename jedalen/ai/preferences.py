@@ -13,6 +13,7 @@ Pre KAŽDÚ položku urči zhodu match (0-10):
 - 1-4 = čiastočne ide proti preferenciám.
 - 5 = neutrálne (netýka sa ani toho, čo nemá rád, ani dnešnej chuti).
 - 6-10 = zodpovedá dnešnej chuti (10 = presne to, čo chce).
+DÔLEŽITÉ: „Dnešná chuť“ má VŽDY prednosť pred „Čo používateľ NEMÁ RÁD“. Ak používateľ niečo výslovne napísal do dnešnej chuti, zohľadni to (daj match 6-10), aj keby to mal v dlhodobom zozname vecí, ktoré nemá rád.
 Skratky: Brav.=bravčové, Kur.=kuracie, Hov.=hovädzie, Pol.=polievka, Var.=varené, polot.=polotovar.
 Odpovedz IBA JSON: {"items":[{"id":"i1","match":5}]}"""
 

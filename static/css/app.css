@@ -249,7 +249,8 @@ details.why .muted { color: var(--muted); }
 .src.d { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
 @media (prefers-color-scheme: dark) { .src.s { background: #1d2a44; color: #9db8ef; } }
 .tocart { margin-top: 12px; text-align: center; border-style: solid; font-weight: 600; color: var(--accent); }
-.clearcart { margin-top: 8px; border: 0; color: var(--muted); padding: 2px 0; font-size: 12px; }
+.clearcart { margin-top: 6px; width: 100%; text-align: center; border: 1px solid var(--bad); color: var(--bad); background: transparent; padding: 7px 10px; font-size: 13px; font-weight: 600; }
+.clearcart:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .canteen .row.pick { background: var(--accent-soft); border-radius: 4px; margin: 0 -6px; padding: 2px 6px; }
 .canteen .row .price { text-align: right; }
 .al { font-size: 11px; color: var(--muted); font-style: italic; margin-left: 4px; }
