@@ -1,6 +1,6 @@
 from jedalen.ai.annotator import Annotation, energy_consistent
 from jedalen.profiles import Prefs
-from jedalen.services.nutrition import NutritionService, summarize
+from jedalen.services.nutrition import NutritionService, day_money, summarize
 
 ANNOTATIONS = {
     "Rizoto": {"status": "ok", "kcal": 640, "protein_g": 14, "carbs_g": 90, "fat_g": 22, "fiber_g": 4, "sugar_g": 6,
@@ -50,6 +50,11 @@ class FakeLedger:
                 {"date": "2026-11-30", "name": "Puding", "qty": 1},
                 {"date": "2026-11-26", "name": "Rizoto", "qty": 2}]
 
+    def days(self, uid, first, last):
+        return {"2026-11-30": {"eligible": 5.3, "total": 6.5, "entries": [
+            {"canteen": "Jedáleň A", "amount": 5.3, "note": "nákup z košíka", "source": "basket", "is_eligible": 1},
+            {"canteen": "Bufet", "amount": 1.2, "note": "káva", "source": "manual", "is_eligible": 0}]}}
+
 
 class FakePrefs:
     def get(self, uid):
@@ -65,3 +70,17 @@ def test_overview_day_week_average_and_targets():
     assert o["average"]["carbs_g"] == (2 * 90 + 90 + 28) / 2
     assert o["targets"] == {"kcal": 2000, "protein_g": 35}
     assert o["label"] == "Odhad AI"
+
+
+def test_week_has_money_and_order_per_day():
+    o = NutritionService(FakeLedger(), FakePrefs(), ANNOTATIONS.get).overview(1, "2026-11-30")
+    last = o["week"][-1]
+    assert [it["name"] for it in last["items"]] == ["Rizoto", "Puding"]
+    assert last["money"] == {"total": 6.5, "eligible": 5.3, "gap": False, "subsidies": 1, "subsidy_value": 2.4,
+                             "paid": 4.1, "extra": [{"canteen": "Bufet", "amount": 1.2, "note": "káva"}]}
+    assert o["week"][0]["money"]["subsidies"] == 0 and o["week"][0]["money"]["paid"] == 0.0
+
+
+def test_day_money_in_band_gap_does_not_guess():
+    money = day_money({"eligible": 15.8, "total": 15.8, "entries": []})
+    assert money["gap"] and money["subsidies"] is None and money["paid"] is None  # non-ideal A

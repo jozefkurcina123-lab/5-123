@@ -257,3 +257,15 @@ def test_database_down_raises_unavailable():
     with pytest.raises(DatabaseUnavailable), db.connect():
         pass
     db.close()
+
+
+def test_days_range_matches_single_day(db, uid):
+    ledger = LedgerRepository(db)
+    ledger.add_manual(uid, "2026-11-03", "4.10", "Bistro", True, "")
+    ledger.add_manual(uid, "2026-11-03", "1.20", "Bufet", False, "káva")
+    ledger.add_manual(uid, "2026-11-05", "8.40", "Jedáleň", True, "")
+    ledger.add_manual(uid, "2026-11-10", "4.20", "Jedáleň", True, "")  # mimo rozsahu
+    days = ledger.days(uid, "2026-11-03", "2026-11-06")
+    assert set(days) == {"2026-11-03", "2026-11-05"}
+    assert days["2026-11-03"] == ledger.day(uid, "2026-11-03")
+    assert (days["2026-11-03"]["eligible"], days["2026-11-03"]["total"]) == (4.1, 5.3)

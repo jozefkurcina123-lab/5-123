@@ -22,6 +22,15 @@ def _month_range(month: str) -> tuple[Date, Date]:
     return Date(year, mon, 1), Date(year + mon // 12, mon % 12 + 1, 1)
 
 
+def _day(rows: list[dict]) -> dict:
+    """Riadky ledgera jedného dňa -> položky, dotovateľný a celkový súčet (€ ako float, súčty v centoch)."""
+    entries = [{"id": r["id"], "amount": eur_float(r["amount_cents"]), "canteen": r["canteen"],
+                "is_eligible": int(r["is_eligible"]), "note": r["note"], "source": r["source"]} for r in rows]
+    eligible = sum(r["amount_cents"] for r in rows if r["is_eligible"])
+    total = sum(r["amount_cents"] for r in rows)
+    return {"entries": entries, "eligible": eur_float(eligible), "total": eur_float(total)}
+
+
 class LedgerRepository:
     def __init__(self, db: Database):
         self.db = db
@@ -32,11 +41,18 @@ class LedgerRepository:
             rows = con.execute(
                 "SELECT id, amount_cents, canteen, is_eligible, note, source FROM ledger "
                 "WHERE user_id=%s AND date=%s ORDER BY id", (uid, date)).fetchall()
-        entries = [{"id": r["id"], "amount": eur_float(r["amount_cents"]), "canteen": r["canteen"],
-                    "is_eligible": int(r["is_eligible"]), "note": r["note"], "source": r["source"]} for r in rows]
-        eligible = sum(r["amount_cents"] for r in rows if r["is_eligible"])
-        total = sum(r["amount_cents"] for r in rows)
-        return {"entries": entries, "eligible": eur_float(eligible), "total": eur_float(total)}
+        return _day(rows)
+
+    def days(self, uid: int, first: str, last: str) -> dict[str, dict]:
+        """Ako `day`, ale pre dni [first, last] jedným dotazom: {deň: {...}}; dni bez nákupu chýbajú."""
+        with self.db.connect() as con:
+            rows = con.execute(
+                "SELECT id, date, amount_cents, canteen, is_eligible, note, source FROM ledger "
+                "WHERE user_id=%s AND date BETWEEN %s AND %s ORDER BY date, id", (uid, first, last)).fetchall()
+        by_day = defaultdict(list)
+        for r in rows:
+            by_day[r["date"].isoformat()].append(r)
+        return {day: _day(day_rows) for day, day_rows in by_day.items()}
 
     def month(self, uid: int, month: str, exclude_date: str | None = None) -> dict:
         """Získané dotácie v mesiaci 'YYYY-MM' podľa denných súčtov a mesačný limit."""

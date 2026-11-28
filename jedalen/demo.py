@@ -83,7 +83,7 @@ class Entry:
     amount: str        # € ako text (Decimal), nikdy float
     canteen: str
     eligible: bool = True
-    note: str = "demo"
+    note: str = "obed"
 
 
 def _month_shift(day: Date, months: int) -> tuple[int, int]:
@@ -105,7 +105,7 @@ def history_amounts(persona: str, today: str, skip: frozenset[str] = frozenset()
             if Decimal(amount) > 0:
                 out.append(Entry(day, amount, OUTLETS[i % 4]))
             if persona == "hana" and i % 3 == 0:  # káva v bufete: nedotovateľná, ide do celkovej útraty
-                out.append(Entry(day, "1.20", OUTLETS[4], eligible=False, note="demo: káva"))
+                out.append(Entry(day, "1.20", OUTLETS[4], eligible=False, note="káva"))
     return out
 
 
@@ -200,7 +200,7 @@ def run(c: Container, today: str | None = None) -> str:
 
     # Hana si v pondelok ráno kúpi kávu a croissant v bufete -> súčet dňa naprieč prevádzkami
     if days:
-        c.ledger.add_manual(ids["hana"], days[0], "1.50", OUTLETS[4], True, "demo: káva + croissant ráno")
+        c.ledger.add_manual(ids["hana"], days[0], "1.50", OUTLETS[4], True, "káva + croissant ráno")
     orders = {p.key: [recommend(c, ids[p.key], p, day) for day in days] for p in PERSONAS}
 
     # história: sumy po dňoch + posledné pracovné dni so skutočnými jedlami
@@ -209,8 +209,8 @@ def run(c: Container, today: str | None = None) -> str:
     for p in PERSONAS:
         write_history(c, ids[p.key], history_amounts(p.key, today, frozenset(past)))
         write_baskets(c, ids[p.key], p, past, [(o.day, o.option) for o in orders[p.key] if o.option])
-    c.ledger.add_manual(ids["viktor"], past[-1], "0.90", OUTLETS[4], False, "demo: čaj (uprav ma alebo zmaž)")
-    c.ledger.add_manual(ids["simon"], past[-2], "1.40", OUTLETS[4], True, "demo: rožok v bufete")
+    c.ledger.add_manual(ids["viktor"], past[-1], "0.90", OUTLETS[4], False, "čaj (uprav ma alebo zmaž)")
+    c.ledger.add_manual(ids["simon"], past[-2], "1.40", OUTLETS[4], True, "rožok v bufete")
 
     for p in PERSONAS:
         for i, order in enumerate(orders[p.key]):

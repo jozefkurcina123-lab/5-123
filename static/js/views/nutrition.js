@@ -3,7 +3,7 @@
 
 import {api} from "../api.js";
 import {prefs, state} from "../state.js";
-import {$, MACROS_TITLE, esc, macros} from "../util.js";
+import {$, MACROS_TITLE, bindChartTooltip, dayTooltip, esc, macros} from "../util.js";
 
 const DAY_NAMES = ["Ne", "Po", "Ut", "St", "Št", "Pi", "So"];
 let data = null;   // posledná odpoveď /api/nutrition
@@ -28,6 +28,7 @@ export async function loadNutrition() {
 /** Prekreslí panel (aj bez načítania - napr. pri zmene košíka alebo cieľov v profile). */
 export function renderNutrition() {
   const box = $("#nutritionPanel");
+  bindChartTooltip(box, ".nut-col");
   box.hidden = !data || data.date !== state.date;
   if (box.hidden) return;
   const p = prefs();
@@ -105,12 +106,16 @@ function week() {
   const max = Math.max(prefs().kcal_target || 0, ...data.week.map(d => d.kcal), 1);
   const cols = data.week.map(d => {
     const day = new Date(d.date + "T12:00:00");
-    const title = d.has_data ? `${fmt(d.kcal)} kcal · ${macros(d)}` : "nič z appky";
-    return `<div class="nut-col ${d.date === data.date ? "on" : ""}" title="${DAY_NAMES[day.getDay()]} ${day.getDate()}. ${day.getMonth() + 1}.: ${title}">
+    return `<div class="nut-col ${d.date === data.date ? "on" : ""}" data-tip="${esc(weekTooltip(d))}">
       <i style="height:${Math.round(d.kcal / max * 100)}%"></i><span>${DAY_NAMES[day.getDay()]}</span></div>`;
   }).join("");
   const avg = data.average.days
     ? `Priemer ${fmt(data.average.kcal)} kcal · ${macros(data.average)} (${data.average.days} ${data.average.days === 1 ? "deň" : data.average.days < 5 ? "dni" : "dní"})`
     : "Za posledný týždeň zatiaľ nič z appky.";
   return `<div class="nut-week"><div class="nut-cols">${cols}</div><div class="hint">${avg}</div></div>`;
+}
+
+/** Tooltip stĺpca: dátum, peniaze, objednávka (spoločné s reportom) + kcal a makrá dňa. */
+function weekTooltip(d) {
+  return dayTooltip(d.date, d.money, d.items || [], d.has_data ? [`~${fmt(d.kcal)} kcal · ${macros(d)} (odhad AI)`] : []);
 }

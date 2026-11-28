@@ -43,3 +43,52 @@ export const macros = a => a.carbs_g == null
   ? `${Math.round(a.protein_g)} g bielkovín`  // staršia cache bez sacharidov a tukov
   : `B ${Math.round(a.protein_g)} · S ${Math.round(a.carbs_g)} · T ${Math.round(a.fat_g)} g`;
 export const MACROS_TITLE = "B = bielkoviny, S = sacharidy, T = tuky (odhad AI na celú porciu)";
+
+// --- tooltip stĺpcov grafov (graf týždňa vo výžive, dotácie v mesačnom reporte)
+// Pláva nad stránkou (position: fixed), takže ho úzky graf nezúži: šírka podľa obsahu, vždy celý v okne.
+const DAY_NAMES = ["Ne", "Po", "Ut", "St", "Št", "Pi", "So"];
+let chartTip = null;
+
+function hideChartTip() { if (chartTip) chartTip.hidden = true; }
+
+/** Na stálom kontajneri (obsah sa môže prekresľovať) ukáže `data-tip` stĺpca `selector` pri myši. */
+export function bindChartTooltip(container, selector) {
+  if (container.dataset.tipBound) return;
+  container.dataset.tipBound = "1";
+  container.addEventListener("mousemove", e => {
+    const col = e.target.closest(selector);
+    if (!col?.dataset.tip) return hideChartTip();
+    chartTip ||= document.body.appendChild(Object.assign(document.createElement("div"), {className: "chart-tip"}));
+    chartTip.textContent = col.dataset.tip;
+    chartTip.hidden = false;
+    const gap = 14, edge = 8, w = chartTip.offsetWidth, h = chartTip.offsetHeight;
+    let x = e.clientX + gap;
+    if (x + w > innerWidth - edge) x = e.clientX - w - gap;  // pri pravom okraji naľavo od myši
+    let y = e.clientY - h - gap;
+    if (y < edge) y = e.clientY + gap + 6;                   // hore nie je miesto: pod myš
+    chartTip.style.left = Math.max(edge, Math.min(x, innerWidth - w - edge)) + "px";
+    chartTip.style.top = Math.max(edge, y) + "px";
+  });
+  container.addEventListener("mouseleave", hideChartTip);
+  addEventListener("scroll", hideChartTip, {passive: true});
+}
+
+/** Text tooltipu dňa: dátum, koľko zaplatil, dotácia, objednávka a nákupy mimo košíka (riadky cez \n). */
+export function dayTooltip(iso, money, items = [], more = []) {
+  const day = new Date(iso + "T12:00:00");
+  const lines = [`${DAY_NAMES[day.getDay()]} ${day.getDate()}. ${day.getMonth() + 1}. ${day.getFullYear()}`];
+  if (money?.total) {
+    if (money.gap) {
+      lines.push(`Útrata ${eur(money.total)} · pásmo dotácie nie je v pravidlách TUKE definované`);
+    } else {
+      const n = money.subsidies;
+      const subsidy = n ? `${n} ${n === 1 ? "dotácia" : n < 5 ? "dotácie" : "dotácií"} (${eur(money.subsidy_value)})` : "bez dotácie";
+      lines.push(`Zaplatil ${eur(money.paid)} z ${eur(money.total)} · ${subsidy}`);
+    }
+  } else {
+    lines.push("Bez nákupu");
+  }
+  if (items.length) lines.push("Objednávka: " + items.map(i => `${i.qty > 1 ? `${i.qty}× ` : ""}${i.name}`).join(", "));
+  for (const e of money?.extra || []) lines.push(`+ ${e.note || "nákup"}${e.canteen ? ` (${e.canteen})` : ""}: ${eur(e.amount)}`);
+  return [...lines, ...more].join("\n");
+}
