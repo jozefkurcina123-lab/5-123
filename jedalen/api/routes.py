@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from database import User
 
+from ..auth.service import TooManyAttempts
+from ..auth.throttle import LoginThrottle
 from ..container import Container
 from ..profiles import Prefs
 from ..services.recommend import Request as RecommendInput
@@ -28,6 +30,7 @@ def build_router(c: Container) -> APIRouter:
     api = APIRouter(prefix="/api")
     me = current_user_dependency(c)
     maybe_me = optional_user_dependency(c)
+    ai_limiter = LoginThrottle(c.settings.ai_rate_limit, window_s=60) if c.settings.ai_rate_limit > 0 else None
 
     def profile_payload(user: User) -> dict:
         return {**user.public(), "prefs": c.preferences.get(user.id)[2].model_dump()}
@@ -100,7 +103,13 @@ def build_router(c: Container) -> APIRouter:
 
     # --- AI odporúčanie
     @api.post("/recommend")
-    def recommend(req: RecommendRequest, user: User | None = Depends(maybe_me)):
+    def recommend(req: RecommendRequest, request: Request, user: User | None = Depends(maybe_me)):
+        if ai_limiter:
+            ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
+                request.client.host if request.client else "unknown")
+            key = f"user:{user.id}" if user else f"ip:{ip}"
+            if not ai_limiter.allow(key):
+                raise TooManyAttempts("Príliš veľa požiadaviek na AI odporúčanie. Skús to o minútu.")
         return c.recommender.recommend(user, RecommendInput(req.date, req.canteen, req.craving, req.tier, req.prefs))
 
     # --- košík a evidencia nákupov

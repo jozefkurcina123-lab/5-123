@@ -29,6 +29,7 @@ class Settings:
     public_url: str        # verejná adresa appky pre odkazy (za reverse proxy); prázdne = z požiadavky
     data_dir: Path        # cache lístka a AI výsledkov (nie databáza)
     static_dir: Path
+    ai_rate_limit: int = 25  # max požiadaviek na /api/recommend za minútu na používateľa/IP (0 = vypnuté)
 
 
 def _load_dotenv(path: Path) -> None:
@@ -70,6 +71,7 @@ def load_settings(project_dir: Path = PROJECT_DIR) -> Settings:
         cookie_secure=_flag("COOKIE_SECURE", False),
         demo_mode=_flag("DEMO_MODE", True),
         port=int(os.environ.get("PORT", 8000)),
+        ai_rate_limit=int(os.environ.get("AI_RATE_LIMIT_PER_MIN", 25)),
         prefetch_times=os.environ.get("PREFETCH_TIMES", "06:30,10:00"),
         calendar_secret=os.environ.get("CALENDAR_SECRET", ""),
         calendar_lunch=os.environ.get("CALENDAR_LUNCH", "11:30"),
