@@ -158,6 +158,33 @@ Kód: `static/js/views/summary.js` (súhrn profilu), `static/js/views/menu.js` (
 
 ---
 
+## 5b. Automatické plánovanie obedov (Plán na týždeň)
+
+**Pre študenta:** v paneli **„Plán na týždeň“** (desktop: ľavý stĺpec pod AI formulárom; mobil: záložka
+**AI návrh**) si vyberie režim:
+
+| Režim | Čo sa deje |
+|---|---|
+| **Vypnuté** | ako doteraz — kalendár ukazuje živé návrhy, ktoré sa prepočítavajú |
+| **Ja schválim** | appka na každý deň s lístkom (až 5 dní) vyskladá obed podľa preferencií a **obľúbených jedální**; pri dni ✓ schváliť · ⟳ iný návrh · ✕ v ten deň nie; „Schváliť všetko“. **Do kalendára idú iba schválené dni.** |
+| **Automaticky** | návrhy sa schvália samé a idú rovno do kalendára; študent nemusí robiť nič (vymeniť / vynechať deň môže stále, vynechaný deň ostane vynechaný) |
+
+- **Uložený plán je stály** — po schválení sa sám nemení (živý návrh sa prepočítava každú hodinu).
+- Zmena preferencií zahodí iba **neschválené** návrhy (vyskladajú sa nanovo); schválené dni ostanú.
+- **Plán nie je nákup.** TUKE nemá objednávanie vopred pre študentov (podľa dokumentu TUKE o dotáciách je
+  výber vopred cez `jedalen.tuke.sk/objednavky` len pre doktorandov vo výdajniach) — študent v jedálni pípne
+  kartu a nákup potvrdí v appke. Evidencia a mesačný report teda ostávajú pravdivé.
+
+| | |
+|---|---|
+| API | `GET /api/plan`, `POST /api/plan/{deň}/approve|swap|skip`, `POST /api/plan/approve-all`; režim = `auto_plan` v `PUT /api/me/preferences` |
+| Backend | `jedalen/services/planning.py` (`PlanService`, rovnaký optimalizátor ako AI návrh), kalendár `CalendarService._planned_events` |
+| Databáza | schéma **v7**: `preferences.auto_plan` + tabuľka `meal_plan` — **migruje sa sama** (Martinove `MIGRATIONS`), netreba `down -v` |
+| Frontend | `static/js/views/plan.js`, panel `#planPanel`; `profile.js` len zachová `auto_plan` pri uložení formulára |
+| Testy | `tests/test_planning.py` (režimy, stály plán, schválenie/výmena/vynechanie, kalendár), `tests/test_database.py` (migrácia v6→v7, plán v centoch) |
+
+---
+
 ## 6. Doplnené medzery zo zadania
 
 ### Non-ideal D: položka bez ceny (spec kap. 8)

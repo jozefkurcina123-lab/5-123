@@ -11,6 +11,7 @@ const SAVE_DELAY_MS = 400;
 const DEFAULT_PREFS = {
   diet: "maso", dislikes: "", min_protein_g: 0, max_budget: null,
   skip_types: [], one_meal_only: false, allergens: [], kcal_target: 0, preferred_canteens: [],
+  auto_plan: "off",
 };
 
 /** Checkboxy obľúbených jedální: všetky jedálne z lístka (aj keď dnes nevaria) + uložené, ktoré v ňom nie sú. */
@@ -346,6 +347,7 @@ function readForm() {
     one_meal_only: $('[name="one_meal_only"]').checked,
     allergens: $$('[name="allergen"]:checked').map(c => +c.value),
     preferred_canteens: $$('[name="pref_canteen"]:checked').map(c => c.value),
+    auto_plan: prefs().auto_plan || "off",  // prepína sa v paneli „Plán na týždeň“, nie v tomto formulári
   };
 }
 

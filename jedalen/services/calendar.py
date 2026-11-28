@@ -26,6 +26,7 @@ from database import LedgerRepository, ProfileRepository, User
 from ..money import ZERO, dec, eur
 from ..profiles import ProfileNotFound
 from ..subsidy import subsidy_band
+from .planning import PlanService
 from .recommend import NoMenu, RecommendService
 from .recommend import Request as RecommendInput
 
@@ -188,8 +189,9 @@ def _source_label(menu: dict) -> str:
 
 class CalendarService:
     def __init__(self, recommender: RecommendService, preferences: ProfileRepository, ledger: LedgerRepository,
-                 secret: str, lunch_time: clock, max_days: int = MAX_DAYS):
+                 secret: str, lunch_time: clock, max_days: int = MAX_DAYS, planner: PlanService | None = None):
         self.recommender = recommender
+        self.planner = planner  # automatické plánovanie: kalendár ukáže iba schválené dni
         self.preferences = preferences
         self.ledger = ledger
         self.secret = secret
@@ -209,6 +211,8 @@ class CalendarService:
         except ProfileNotFound as e:  # účet medzičasom zmazaný
             raise InvalidCalendarToken("Neplatný odkaz na kalendár.") from e
         user = User(id=uid, email=None, name=name, created_at=datetime.now())
+        if self.planner and prefs.auto_plan != "off":
+            return render_calendar(self._planned_events(uid, app_url), "Obedy DoTácka")
         prefs_key = json.dumps(prefs.model_dump(), sort_keys=True)
         events = []
         for day in self._upcoming_days():
@@ -216,6 +220,19 @@ class CalendarService:
             if event:
                 events.append(event)
         return render_calendar(events, "Obedy DoTácka")
+
+    def _planned_events(self, uid: int, app_url: str) -> list[LunchEvent]:
+        """Režim plánovania: kúpený deň = „Obed kúpený“, schválený = návrh z plánu, ostatné dni nič."""
+        approved = self.planner.approved(uid)
+        events = []
+        for day in self._upcoming_days():
+            eligible = dec(self.ledger.day(uid, day)["eligible"])
+            if eligible > ZERO:
+                events.append(purchased_event(uid, day, eligible, self.lunch_time, app_url))
+            elif day in approved:
+                events.append(suggestion_event(uid, day, approved[day], self.recommender.menus.get(day), [], "",
+                                               self.lunch_time, app_url))
+        return events
 
     def _upcoming_days(self) -> list[str]:
         menu = self.recommender.menus.get(None)
