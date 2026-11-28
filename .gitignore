@@ -1,0 +1,30 @@
+# Secrets - real keys and passwords (template: .env.example)
+.env
+.env.*
+!.env.example
+
+# Local data and caches (menu, AI annotations, old SQLite files) - created automatically
+data/
+*.db
+*.db.*.bak
+
+# Database backups (docker compose exec db pg_dump ... > backup.sql)
+backup*.sql
+*.dump
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Claude Code - personal local settings (shared settings in .claude/settings.json can be committed)
+.claude/settings.local.json
