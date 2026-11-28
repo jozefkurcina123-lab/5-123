@@ -145,28 +145,12 @@ def service(ledger=None):
     return CalendarService(FakeRecommender(), FakePrefs(), ledger or FakeLedger(), SECRET, LUNCH)
 
 
-def test_feed_has_upcoming_days_only_and_skips_closed_days():
+def test_feed_is_empty_when_weekly_plan_is_off():
+    """Kalendár ide ruka v ruke s plánom: bez zapnutého plánu v ňom nič nie je (aj bez plánovača)."""
     cal = service()
     ics = cal.feed(cal.token(7))
-    today = Date.today()
-    assert f"UID:obed-7-{today.isoformat()}@dotacka" in ics
-    assert f"UID:obed-7-{(today + timedelta(days=1)).isoformat()}@dotacka" in ics
-    assert (today - timedelta(days=1)).isoformat() not in ics   # minulosť nie
-    assert ics.count("BEGIN:VEVENT") == 2                        # zatvorený deň bez udalosti
-
-
-def test_feed_is_cached_between_calendar_refreshes():
-    cal = service()
-    cal.feed(cal.token(7))
-    calls = cal.recommender.calls
-    cal.feed(cal.token(7))
-    assert cal.recommender.calls == calls
-
-
-def test_feed_uses_ledger_for_purchased_day():
-    today = Date.today().isoformat()
-    cal = service(FakeLedger({today: 4.30}))
-    assert "Obed kúpený · 4\\,30 €" in cal.feed(cal.token(7))
+    assert ics.startswith("BEGIN:VCALENDAR") and "BEGIN:VEVENT" not in ics
+    assert cal.recommender.calls == 0                 # optimalizátor sa vôbec nevolá
 
 
 def test_feed_rejects_bad_token_and_deleted_user():

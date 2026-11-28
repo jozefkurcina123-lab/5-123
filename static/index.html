@@ -111,11 +111,10 @@
       </details>
       <a href="#/profil" class="prefs-summary" id="prefsSummary"></a>
     </div>
-    <div class="panel" id="planPanel" hidden></div>
+    <!-- plán na týždeň + kalendár (kalendár je výstup plánu: bez zapnutého plánu sa neukazuje) -->
+    <div class="panel" id="planPanel" hidden><div id="planBody"></div><div id="calendarPanel" class="plan-cal" hidden></div></div>
     <div class="panel" id="nutritionPanel" hidden></div>
 
-    <!-- kalendár je najdôležitejšie nastavenie profilu: hore, pred preferenciami -->
-    <div class="panel" id="calendarPanel"></div>
     <div class="panel" id="prefsPanel">
       <details id="prefsBox" open>
         <summary>Preferencie profilu</summary>

@@ -4,6 +4,7 @@
 import {api} from "../api.js";
 import {EVENTS, emit, prefs, state} from "../state.js";
 import {$, esc, eur, selectSegment} from "../util.js";
+import {renderCalendar} from "./calendar.js";
 
 const MODES = [["off", "Vypnuté"], ["review", "Ja schválim"], ["auto", "Automaticky"]];
 const DAY_NAMES = ["Ne", "Po", "Ut", "St", "Št", "Pi", "So"];
@@ -39,10 +40,11 @@ function renderPlan() {
   const box = $("#planPanel");
   box.hidden = !state.profile;
   if (box.hidden) return;
+  const body = $("#planBody");
   const mode = prefs().auto_plan || "off";
   const days = week?.mode === mode ? week.days : [];
   const waiting = days.filter(d => d.plan?.status === "proposed" && !d.bought).length;
-  box.innerHTML = `
+  body.innerHTML = `
     <h2>Plán na týždeň</h2>
     <div class="seg plan-mode" role="group" aria-label="Automatické plánovanie">
       ${MODES.map(([v, label]) => `<button type="button" data-mode="${v}" class="${v === mode ? "on" : ""}">${label}</button>`).join("")}
@@ -90,12 +92,13 @@ async function onClick(e) {
       state.profile.prefs = await api.savePrefs({...prefs(), auto_plan: modeBtn.dataset.mode});
       emit(EVENTS.PREFS_CHANGED);
       await loadPlan();
+      renderCalendar();  // zapnutý plán = tlačidlá do kalendára, vypnutý = preč
     } else {
       week = act ? await api.planAction(act.dataset.day, act.dataset.act) : await api.planApproveAll();
       renderPlan();
     }
   } catch (err) {
-    box.insertAdjacentHTML("beforeend", `<p class="hint err">${esc(err.message)}</p>`);
+    $("#planBody").insertAdjacentHTML("beforeend", `<p class="hint err">${esc(err.message)}</p>`);
   } finally {
     box.classList.remove("busy");
   }

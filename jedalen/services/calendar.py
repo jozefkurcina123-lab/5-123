@@ -1,39 +1,35 @@
-"""Kalendár obedov: študent si raz pridá osobný odkaz a každý deň mu v kalendári pribudne návrh obeda.
+"""Kalendár obedov: výstup plánu na týždeň. Študent si raz pridá osobný odkaz a obedy z plánu mu chodia samé.
 
-Kalendárová aplikácia (Google / Apple / Outlook) si odkaz sama pravidelne sťahuje. Pri každom stiahnutí
-server zoberie aktuálny lístok + uložené preferencie a cez existujúci optimalizátor vyskladá najlepší
-návrh na každý deň, pre ktorý TUKE zverejnila lístok. Peniaze počíta optimalizátor (Decimal), AI nie.
+Kalendárová aplikácia (Google / Apple / Outlook) si odkaz sama pravidelne sťahuje. S vypnutým plánom je
+kalendár prázdny; so zapnutým v ňom sú schválené obedy z plánu (a kúpené dni ako „Obed kúpený“).
+Peniaze počíta optimalizátor (Decimal), AI nie.
 
 Udalosť je iba návrh (Draft): do evidencie sa nič nezapíše, kým študent nákup nepotvrdí v appke.
-Kalendár sa nevie prihlásiť, preto odkaz nesie podpísaný token (HMAC z ID používateľa) - bez zmeny databázy.
+Kalendár sa nevie prihlásiť, preto odkaz nesie podpísaný token (HMAC z ID používateľa).
 """
 from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import logging
 import secrets
-import time
 from dataclasses import dataclass
 from datetime import date as Date
 from datetime import UTC, datetime, timedelta
 from datetime import time as clock
 from pathlib import Path
 
-from database import LedgerRepository, ProfileRepository, User
+from database import LedgerRepository, ProfileRepository
 
 from ..money import ZERO, dec, eur
 from ..profiles import ProfileNotFound
 from ..subsidy import subsidy_band
-from .planning import PlanService
-from .recommend import NoMenu, RecommendService
-from .recommend import Request as RecommendInput
+from .planning import PlanService, upcoming_days
+from .recommend import RecommendService
 
 log = logging.getLogger(__name__)
 
 MAX_DAYS = 5            # koľko dní dopredu (iba dni, na ktoré je zverejnený lístok)
-CACHE_TTL_S = 3600      # kalendár sa sťahuje opakovane; návrh na deň prepočítame najviac raz za hodinu
 TOKEN_SIG_LEN = 32      # hex znakov podpisu v odkaze
 
 
@@ -188,16 +184,18 @@ def _source_label(menu: dict) -> str:
 # --- služba
 
 class CalendarService:
+    """Kalendár ide ruka v ruke s plánom na týždeň: s vypnutým plánom je prázdny, so zapnutým v ňom sú
+    schválené obedy (a kúpené dni ako „Obed kúpený“)."""
+
     def __init__(self, recommender: RecommendService, preferences: ProfileRepository, ledger: LedgerRepository,
                  secret: str, lunch_time: clock, max_days: int = MAX_DAYS, planner: PlanService | None = None):
         self.recommender = recommender
-        self.planner = planner  # automatické plánovanie: kalendár ukáže iba schválené dni
+        self.planner = planner
         self.preferences = preferences
         self.ledger = ledger
         self.secret = secret
         self.lunch_time = lunch_time
         self.max_days = max_days
-        self._cache: dict[tuple, tuple[float, LunchEvent | None]] = {}
 
     def token(self, uid: int) -> str:
         return sign(uid, self.secret)
@@ -207,22 +205,15 @@ class CalendarService:
         (API vráti chybu, takže kalendárová aplikácia si nechá staré udalosti namiesto prázdneho kalendára)."""
         uid = verify(token, self.secret)
         try:
-            _, name, prefs = self.preferences.get(uid)
+            _, _, prefs = self.preferences.get(uid)
         except ProfileNotFound as e:  # účet medzičasom zmazaný
             raise InvalidCalendarToken("Neplatný odkaz na kalendár.") from e
-        user = User(id=uid, email=None, name=name, created_at=datetime.now())
-        if self.planner and prefs.auto_plan != "off":
-            return render_calendar(self._planned_events(uid, app_url), "Obedy DoTácka")
-        prefs_key = json.dumps(prefs.model_dump(), sort_keys=True)
-        events = []
-        for day in self._upcoming_days():
-            event = self._event(user, day, prefs_key, app_url)
-            if event:
-                events.append(event)
-        return render_calendar(events, "Obedy DoTácka")
+        if self.planner is None or prefs.auto_plan == "off":
+            return render_calendar([], "Obedy DoTácka")  # plán vypnutý = v kalendári nič
+        return render_calendar(self._planned_events(uid, app_url), "Obedy DoTácka")
 
     def _planned_events(self, uid: int, app_url: str) -> list[LunchEvent]:
-        """Režim plánovania: kúpený deň = „Obed kúpený“, schválený = návrh z plánu, ostatné dni nič."""
+        """Kúpený deň = „Obed kúpený“, schválený = obed z plánu, ostatné dni (čakajúce, vynechané) nič."""
         approved = self.planner.approved(uid)
         events = []
         for day in self._upcoming_days():
@@ -235,35 +226,4 @@ class CalendarService:
         return events
 
     def _upcoming_days(self) -> list[str]:
-        menu = self.recommender.menus.get(None)
-        today = Date.today().isoformat()
-        days = sorted({d["date"] for d in menu.get("days", [])} | {menu["date"]})
-        return [d for d in days if d >= today][: self.max_days]
-
-    def _event(self, user: User, day: str, prefs_key: str, app_url: str) -> LunchEvent | None:
-        eligible = dec(self.ledger.day(user.id, day)["eligible"])
-        key = (user.id, day, prefs_key, str(eligible), app_url)
-        hit = self._cache.get(key)
-        if hit and time.time() - hit[0] < CACHE_TTL_S:
-            return hit[1]
-        if eligible > ZERO:
-            event = purchased_event(user.id, day, eligible, self.lunch_time, app_url)
-        else:
-            event = self._suggestion(user, day, app_url)
-        self._cache[key] = (time.time(), event)
-        return event
-
-    def _suggestion(self, user: User, day: str, app_url: str) -> LunchEvent | None:
-        try:
-            result = self.recommender.recommend(user, RecommendInput(day, [], "", "auto"))
-        except NoMenu:
-            return None  # v ten deň sa nevarí
-        options = result["options"]
-        if not options:
-            return None
-        index = result.get("explained_index")
-        best = options[index] if index is not None else options[0]
-        menu = self.recommender.menus.get(day)
-        explanation = result.get("explanation", "") if index is not None else ""
-        return suggestion_event(user.id, day, best, menu, result.get("notices", []), explanation,
-                                self.lunch_time, app_url)
+        return upcoming_days(self.recommender.menus, self.max_days)

@@ -347,7 +347,7 @@ details.why .muted { color: var(--muted); }
   /* každá záložka ukáže len svoje panely */
   body[data-page="menu"] aside > .panel:not(#cartPanel),
   body[data-page="report"] aside > .panel:not(#nutritionPanel),
-  body[data-page="ai"] #prefsPanel, body[data-page="ai"] #calendarPanel,
+  body[data-page="ai"] #prefsPanel,
   body[data-page="profile"] #askPanel { display: none; }
   /* Profil na mobile: najprv kalendár a preferencie (aside), účet (e-mail, heslo) až na konci */
   .profile-grid { grid-template-columns: 1fr; gap: 12px; }
@@ -407,7 +407,7 @@ details.why .muted { color: var(--muted); }
 
 /* ---------- jednoduchý vzhľad: na očiach len to, čo treba každý deň ---------- */
 /* preferencie a kalendár sa nastavujú raz -> iba v Profile (aj na počítači); inde ich zastúpi súhrn */
-body:not([data-page="profile"]) #prefsPanel, body:not([data-page="profile"]) #calendarPanel { display: none; }
+body:not([data-page="profile"]) #prefsPanel { display: none; }
 body[data-page="profile"] #cartPanel, body[data-page="profile"] #askPanel { display: none; }
 body[data-page="report"] #askPanel { display: none; }
 
@@ -522,3 +522,6 @@ body[data-page="profile"] #planPanel, body[data-page="report"] #planPanel { disp
 .plan-all { margin-top: 10px; }
 #planPanel.busy { opacity: .6; pointer-events: none; }
 @media (max-width: 880px) { .plan-acts button { width: 36px; height: 36px; } }
+/* kalendár ako pokračovanie plánu */
+.plan-cal { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.plan-cal .cal-h { font-size: 14px; }

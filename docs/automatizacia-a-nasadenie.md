@@ -160,6 +160,11 @@ Kód: `static/js/views/summary.js` (súhrn profilu), `static/js/views/menu.js` (
 
 ## 5b. Automatické plánovanie obedov (Plán na týždeň)
 
+> **Kalendár ide ruka v ruke s plánom.** Tlačidlá „Pridať do kalendára“ sú v paneli plánu (pod dňami) a ukážu
+> sa iba so zapnutým plánom. Vypnutý plán = prázdny kalendár; zapnutý = schválené obedy (a kúpené dni ako
+> „Obed kúpený“). Samostatný panel kalendára v Profile aj „živé návrhy“, ktoré sa prepočítavali každú hodinu,
+> sú preč. Kto mal kalendár pridaný predtým, nemusí nič meniť — odkaz ostáva rovnaký.
+
 **Pre študenta:** v paneli **„Plán na týždeň“** (desktop: ľavý stĺpec pod AI formulárom; mobil: záložka
 **AI návrh**) si vyberie režim:
 

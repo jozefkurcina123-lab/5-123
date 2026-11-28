@@ -1,31 +1,32 @@
 // Kalendár obedov: prihlásený študent si raz pridá osobný odkaz a návrhy obedov mu chodia do kalendára samé.
 
 import {api} from "../api.js";
-import {state} from "../state.js";
+import {prefs, state} from "../state.js";
 import {$, esc} from "../util.js";
-import {openAuthModal} from "./profile.js";
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1", "[::1]"];
 
 export function initCalendar() {
   $("#calendarPanel").addEventListener("click", e => {
-    if (e.target.closest("#calLogin")) openAuthModal();
     if (e.target.closest("#calCopy")) copyLink();
   });
   renderCalendar();
 }
 
-/** Volá sa pri prihlásení / odhlásení (EVENTS.PROFILE_SELECTED). */
+let shownFor = null;  // odkaz sa pre používateľa nemení -> nenačítavame ho pri každej zmene preferencií
+
+/** Kalendár je výstup plánu na týždeň: ukáže sa iba prihlásenému so zapnutým plánom. */
 export async function renderCalendar() {
   const box = $("#calendarPanel");
-  if (!state.profile) {
-    box.innerHTML = `
-      <h3 class="cal-h">Obedy v kalendári</h3>
-      <p class="hint">Prihlás sa a každý pracovný deň ti v kalendári pribudne návrh obeda podľa tvojich preferencií.
-        Nemusíš ani otvárať appku.</p>
-      <button type="button" class="btn-ghost cal-btn" id="calLogin">Prihlásiť sa</button>`;
+  if (!state.profile || (prefs().auto_plan || "off") === "off") {
+    box.hidden = true;
+    box.innerHTML = "";
+    shownFor = null;
     return;
   }
+  box.hidden = false;
+  if (shownFor === state.profile.id) return;
+  shownFor = state.profile.id;
   box.innerHTML = `<h3 class="cal-h">Obedy v kalendári</h3><p class="hint">Načítavam odkaz…</p>`;
   try {
     const cal = await api.calendar();
@@ -37,9 +38,9 @@ export async function renderCalendar() {
     const googleBtn = cls => `<a class="${cls}" href="${esc(google)}" target="_blank" rel="noopener">Pridať do Google Kalendára</a>`;
     const appleBtn = cls => `<a class="${cls}" href="${esc(cal.webcal)}">Pridať do Kalendára (iPhone, Mac, Outlook)</a>`;
     box.innerHTML = `
-      <h3 class="cal-h">Obedy v kalendári</h3>
-      <p class="hint">Každý pracovný deň ti v kalendári pribudne návrh obeda podľa tvojich preferencií,
-        s pripomienkou 15 min vopred. Nastavíš raz, potom už nemusíš ani otvárať appku.</p>
+      <h3 class="cal-h">Plán do kalendára</h3>
+      <p class="hint">Obedy z plánu sa ti samé objavia v kalendári s pripomienkou 15 min vopred.
+        Pridáš raz, potom už nemusíš ani otvárať appku.</p>
       ${apple ? appleBtn("go cal-add") + googleBtn("btn-ghost cal-btn cal-alt") : googleBtn("go cal-add") + appleBtn("btn-ghost cal-btn cal-alt")}
       <details class="cal-help">
         <summary>Iné možnosti</summary>

@@ -59,7 +59,7 @@ on(EVENTS.MENU_LOADED, () => {
   updateCart();
 });
 on(EVENTS.CART_CHANGED, () => { renderMenu(); updateCart(); renderNutrition(); });
-on(EVENTS.PREFS_CHANGED, () => { renderMenu(); updateCart(); renderPrefsSummary(); renderNutrition(); reloadPlanSoon(); });
+on(EVENTS.PREFS_CHANGED, () => { renderMenu(); updateCart(); renderPrefsSummary(); renderNutrition(); reloadPlanSoon(); renderCalendar(); });
 on(EVENTS.PROFILE_SELECTED, () => {
   loadCartForDay();
   clearResult();
