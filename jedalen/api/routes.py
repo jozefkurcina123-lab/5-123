@@ -12,6 +12,7 @@ from ..auth.service import TooManyAttempts
 from ..auth.throttle import LoginThrottle
 from ..container import Container
 from ..profiles import Prefs
+from ..services.planning import PlanError
 from ..services.recommend import Request as RecommendInput
 from .deps import COOKIE_NAME, current_user_dependency, optional_user_dependency
 from .schemas import (
@@ -82,7 +83,9 @@ def build_router(c: Container) -> APIRouter:
 
     @api.put("/me/preferences")
     def save_preferences(prefs: Prefs, user: User = Depends(me)):
-        return c.preferences.save_prefs(user.id, prefs)
+        saved = c.preferences.save_prefs(user.id, prefs)
+        c.planner.preferences_changed(user.id)  # neschválené návrhy plánu sa vyskladajú podľa nových preferencií
+        return saved
 
     # --- jedálny lístok (verejný, je to verejný web TUKE)
     @api.get("/menu")
@@ -154,6 +157,23 @@ def build_router(c: Container) -> APIRouter:
         """Zjedené kcal a bielkoviny (z potvrdených nákupov, odhad AI): deň + posledných 7 dní.
         Neplatný dátum odmietne FastAPI (422), nikdy nespadne."""
         return c.nutrition.overview(user.id, date.isoformat())
+
+    # --- automatické plánovanie obedov na týždeň (režim je v preferenciách: auto_plan)
+    @api.get("/plan")
+    def plan_week(user: User = Depends(me)):
+        return c.planner.week(user.id)
+
+    @api.post("/plan/approve-all")
+    def plan_approve_all(user: User = Depends(me)):
+        return c.planner.approve_all(user.id)
+
+    @api.post("/plan/{day}/{action}")
+    def plan_action(day: Date, action: str, user: User = Depends(me)):
+        """action: approve (schváliť) | swap (iný návrh) | skip (v ten deň nie)."""
+        actions = {"approve": c.planner.approve, "swap": c.planner.swap, "skip": c.planner.skip}
+        if action not in actions:
+            raise PlanError("Neznáma akcia.")
+        return actions[action](user.id, day.isoformat())
 
     # --- kalendár obedov (odber v Google / Apple / Outlook kalendári)
     def base_url(request: Request) -> str:

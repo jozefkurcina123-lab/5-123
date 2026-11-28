@@ -13,21 +13,24 @@ from ..money import eur_float, to_cents
 def write_prefs(con: psycopg.Connection, uid: int, prefs: Prefs) -> None:
     con.execute(
         "INSERT INTO preferences (user_id, diet, dislikes, min_protein_g, max_budget_cents, skip_types, "
-        "one_meal_only, allergens, kcal_target, preferred_canteens) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+        "one_meal_only, allergens, kcal_target, preferred_canteens, auto_plan) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
         "ON CONFLICT (user_id) DO UPDATE SET diet=excluded.diet, dislikes=excluded.dislikes, "
         "min_protein_g=excluded.min_protein_g, max_budget_cents=excluded.max_budget_cents, "
         "skip_types=excluded.skip_types, one_meal_only=excluded.one_meal_only, allergens=excluded.allergens, "
-        "kcal_target=excluded.kcal_target, preferred_canteens=excluded.preferred_canteens",
+        "kcal_target=excluded.kcal_target, preferred_canteens=excluded.preferred_canteens, "
+        "auto_plan=excluded.auto_plan",
         (uid, prefs.diet, prefs.dislikes, prefs.min_protein_g, to_cents(prefs.max_budget),
          Jsonb(prefs.skip_types), prefs.one_meal_only, Jsonb(prefs.allergens), prefs.kcal_target,
-         Jsonb(prefs.preferred_canteens)))
+         Jsonb(prefs.preferred_canteens), prefs.auto_plan))
 
 
 def _read_prefs(row: dict) -> Prefs:
     return Prefs(diet=row["diet"], dislikes=row["dislikes"] or "", min_protein_g=row["min_protein_g"] or 0,
                  max_budget=eur_float(row["max_budget_cents"]), skip_types=row["skip_types"] or [],
                  one_meal_only=row["one_meal_only"], allergens=row["allergens"] or [],
-                 kcal_target=row["kcal_target"] or 0, preferred_canteens=row["preferred_canteens"] or [])
+                 kcal_target=row["kcal_target"] or 0, preferred_canteens=row["preferred_canteens"] or [],
+                 auto_plan=row.get("auto_plan") or "off")
 
 
 class ProfileRepository:

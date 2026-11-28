@@ -21,6 +21,7 @@ from ..auth.service import (
 from ..container import Container
 from ..menu import MenuUnavailable
 from ..services.calendar import InvalidCalendarToken
+from ..services.planning import PlanError
 from ..services.cart import EmptyCart
 from ..services.recommend import NoMenu
 from .routes import build_router
@@ -28,7 +29,7 @@ from .routes import build_router
 ERROR_STATUS = {
     MenuUnavailable: 502, LLMError: 502, NoMenu: 404, EmptyCart: 400, PermissionError: 403,
     NotAuthenticated: 401, InvalidCredentials: 401, InvalidInput: 422, EmailAlreadyRegistered: 409,
-    TooManyAttempts: 429, DatabaseUnavailable: 503, SchemaMismatch: 503, InvalidCalendarToken: 404,
+    TooManyAttempts: 429, DatabaseUnavailable: 503, SchemaMismatch: 503, InvalidCalendarToken: 404, PlanError: 400,
 }
 
 
