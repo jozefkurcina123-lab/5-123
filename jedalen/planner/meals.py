@@ -8,10 +8,16 @@ from .optimizer import Chosen, units
 
 
 def nutrition(chosen: Chosen) -> dict:
-    """Súčet AI odhadov bielkovín a kcal. Položky s neznámymi makrami sa nerátajú, len sa spočítajú."""
+    """Súčet AI odhadov makier a kcal. Položky s neznámymi makrami sa nerátajú, len sa spočítajú."""
     known = [(it["ai"], q) for it, q in chosen if has_macros(it.get("ai", {}))]
+    grams = lambda key: round(sum(a.get(key, 0) * q for a, q in known))  # .get: staršia cache bez S/T/V
     return {
-        "protein_g": round(sum(a["protein_g"] * q for a, q in known)),
+        "protein_g": grams("protein_g"),
+        "carbs_g": grams("carbs_g"),
+        "fat_g": grams("fat_g"),
+        "fiber_g": grams("fiber_g"),
+        "sugar_g": grams("sugar_g"),
+        "salt_g": round(sum(a.get("salt_g", 0) * q for a, q in known), 1),  # soľ na desatiny gramu
         "kcal": round(sum(a["kcal"] * q for a, q in known)),
         "confidence": round(min((a["confidence"] for a, _ in known), default=0), 2),
         "unknown_items": sum(q for it, q in chosen if not has_macros(it.get("ai", {}))),

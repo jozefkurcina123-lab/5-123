@@ -26,6 +26,11 @@ class Annotation(BaseModel):
     is_vegan: bool
     type: Literal[tuple(DISH_TYPES)]  # type: ignore[valid-type]
     protein_g: float = Field(ge=0, le=200)
+    carbs_g: float = Field(ge=0, le=400)
+    fat_g: float = Field(ge=0, le=200)
+    fiber_g: float = Field(ge=0, le=60)
+    sugar_g: float = Field(ge=0, le=200)
+    salt_g: float = Field(ge=0, le=20)
     kcal: float = Field(ge=0, le=3000)
     is_subsidy_eligible: bool
     needs_side: bool
@@ -36,14 +41,19 @@ SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["items"],
     "properties": {"items": {"type": "array", "items": {
         "type": "object", "additionalProperties": False,
-        "required": ["id", "is_vegetarian", "is_vegan", "type", "protein_g", "kcal", "is_subsidy_eligible",
-                     "needs_side", "confidence"],
+        "required": ["id", "is_vegetarian", "is_vegan", "type", "protein_g", "carbs_g", "fat_g", "fiber_g",
+                     "sugar_g", "salt_g", "kcal", "is_subsidy_eligible", "needs_side", "confidence"],
         "properties": {
             "id": {"type": "string"},
             "is_vegetarian": {"type": "boolean"},
             "is_vegan": {"type": "boolean"},
             "type": {"type": "string", "enum": DISH_TYPES},
             "protein_g": {"type": "number"},
+            "carbs_g": {"type": "number"},
+            "fat_g": {"type": "number"},
+            "fiber_g": {"type": "number"},
+            "sugar_g": {"type": "number"},
+            "salt_g": {"type": "number"},
             "kcal": {"type": "number"},
             "is_subsidy_eligible": {"type": "boolean"},
             "needs_side": {"type": "boolean"},
@@ -54,7 +64,10 @@ SCHEMA = {
 SYSTEM = """Si nutričný asistent študentskej jedálne TUKE. Pre každú položku jedálneho lístka odhadni:
 - is_vegetarian / is_vegan: či je bez mäsa a rýb / bez akýchkoľvek živočíšnych produktov.
 - type: jeden z typov v schéme.
-- protein_g a kcal: odhad pre CELÚ porciu. Gramáž v názve je hmotnosť po tepelnej úprave
+- protein_g, carbs_g (sacharidy), fat_g (tuky), fiber_g (vláknina) a kcal: odhad pre CELÚ porciu.
+  Musia byť navzájom konzistentné: kcal ≈ 4·protein_g + 4·carbs_g + 9·fat_g + 2·fiber_g.
+  sugar_g (cukry) je časť sacharidov, preto sugar_g <= carbs_g. salt_g = soľ v gramoch
+  (jedálenské hlavné jedlo typicky 1,5-3 g, polievka 1-2 g, dezert do 0,5 g). Gramáž v názve je hmotnosť po tepelnej úprave
   ("94g/220g" = 94 g mäsa + 220 g omáčky alebo zeleniny; "470g" = celá porcia; "350ml" = polievka).
   Počítaj z gramáže: varené jedlá majú typicky 120-200 kcal na 100 g (cestoviny, fliačky, rizoto aj viac),
   dusená ryža ~130 kcal/100 g, polievky 30-60 kcal/100 ml, pečené mäso 200-280 kcal/100 g.
@@ -69,6 +82,17 @@ Ak obsahuje 3 alebo 7, nie je vegánske. "Vega" alebo "vegán" v názve znamená
 - confidence: 0-1, ako si istý odhadom makier (nejasný názov alebo chýbajúca gramáž = nižšia istota).
 Skratky: Brav.=bravčové, Kur.=kuracie, Hov.=hovädzie, Pol.=polievka, Var.=varené, polot.=polotovar.
 Vráť položku pre KAŽDÉ id zo vstupu."""
+
+
+ENERGY_TOLERANCE = 0.30  # kcal smie od 4B + 4S + 9T + 2V odbočiť najviac o 30 % (+ 40 kcal na drobnosti)
+
+
+def energy_consistent(a: Annotation) -> bool:
+    """Kontrola, či AI nevrátila makrá, ktoré si odporujú s kcal (napr. 600 kcal z 5 g všetkého)
+    alebo viac cukrov ako sacharidov."""
+    computed = 4 * a.protein_g + 4 * a.carbs_g + 9 * a.fat_g + 2 * a.fiber_g
+    sugar_ok = a.sugar_g <= a.carbs_g + 1  # cukry sú časť sacharidov
+    return sugar_ok and abs(computed - a.kcal) <= ENERGY_TOLERANCE * max(a.kcal, computed) + 40
 
 
 def has_macros(annotation: dict) -> bool:
@@ -117,7 +141,9 @@ class MenuAnnotator:
         for key, name in ids.items():
             try:
                 a = Annotation.model_validate({f: v for f, v in rows.get(key, {}).items() if f != "id"})
-                out[name] = {**a.model_dump(), "status": "ok" if a.confidence >= 0.5 else "low"}
+                # nekonzistentné makrá nezahodíme, ale označíme ako nízku istotu (UI to ukáže)
+                confident = a.confidence >= 0.5 and energy_consistent(a)
+                out[name] = {**a.model_dump(), "status": "ok" if confident else "low"}
             except ValidationError:
                 out[name] = dict(UNKNOWN)
         return out

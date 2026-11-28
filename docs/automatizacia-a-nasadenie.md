@@ -205,17 +205,27 @@ Posledné meranie: **8 454** kombinácií, ktoré by študent musel prepočíta�
 
 ---
 
-## 7. Sledovanie kalórií a bielkovín
+## 7. Sledovanie kalórií a makier
 
 **Pre študenta:** appka sama sčítava, čo zjedol — bez ručného zapisovania. Zjedené = jedlá z nákupov
 potvrdených tlačidlom **„Pridať nákup“**, makrá sú **Odhad AI** (rovnaké ako pri jedlách v lístku).
 
-- **Dnes zjedené:** kcal a bielkoviny voči cieľu z profilu (pásik); čo je v košíku, je vidno ako
+- **Dnes zjedené:** kcal a bielkoviny voči cieľu z profilu (pásik), k tomu **sacharidy (z toho cukry), tuky,
+  vláknina a soľ** (soľ nad 5 g/deň je zvýraznená podľa odporúčania WHO; pri cukroch varovanie nie je, lebo odhad
+  zahŕňa aj prirodzené cukry z ovocia a mlieka)
+  a pásik **zloženia energie** (koľko % kcal je z bielkovín / sacharidov / tukov); čo je v košíku, je vidno ako
   „+640 v košíku“ ešte **pred** nákupom → študent vie, či ním dorovná cieľ bielkovín.
 - **Posledných 7 dní:** stĺpce kcal po dňoch + priemer (iba dni, keď niečo kúpil cez appku).
 - **„Čo som dnes zjedol“:** rozbaľovací zoznam jedál s kcal a bielkovinami.
 - Bez cieľa v profile ukáže odkaz „Nastav si cieľ kalórií a bielkovín“.
 - Kde: desktop — ľavý stĺpec pod AI formulárom; mobil — záložka **Report** nad mesačným reportom.
+
+**Makrá v celej appke:** AI odhaduje na porciu kcal, bielkoviny (B), sacharidy (S), tuky (T), vlákninu, cukry a soľ.
+V lístku a v návrhoch skrátene „~650 kcal · B 15 · S 90 · T 25 g“ (legenda v tooltipe), v kalendári celé.
+**Kontrola energie:** kcal musia sedieť s 4·B + 4·S + 9·T + 2·vláknina (tolerancia 30 % + 40 kcal); keď AI vráti
+čísla, ktoré si odporujú (alebo viac cukrov ako sacharidov), odhad sa označí „nízka istota“ (`energy_consistent` v `jedalen/ai/annotator.py`).
+Cache anotácií je preto `data/annotations_cache_v4.json` — po nasadení sa lístok raz nanovo oanotuje
+(ranná príprava to spraví sama, ~5 s pre 5 dní; z prvých 173 jedál malo nízku istotu jediné).
 
 **Čo sa nepočíta (a appka to povie):** jedlo bez odhadu AI (non-ideal C — nehádame), ručne zadané nákupy
 mimo lístka (nemajú názov jedla) a nákupy, ktoré si používateľ z evidencie zmazal.

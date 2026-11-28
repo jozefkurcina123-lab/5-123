@@ -54,7 +54,7 @@ def build_container(settings: Settings) -> Container:
     data = settings.data_dir
     llm = LLMClient(settings.llm_base_url, settings.llm_api_key, settings.model, settings.reasoning_effort)
     menus = MenuService(settings.menu_base_url, MenuFileCache(data / "menu_cache.json"))
-    annotator = MenuAnnotator(llm, JsonFileCache(data / "annotations_cache_v2.json"),
+    annotator = MenuAnnotator(llm, JsonFileCache(data / "annotations_cache_v4.json"),  # v4: + sacharidy, tuky, vláknina, cukry, soľ
                               SideChecker(llm, JsonFileCache(data / "side_check_cache.json")))
     pairing = PairingScorer(llm, JsonFileCache(data / "pairing_cache.json"))
     db = Database(settings.database_url, seeder=seed_demo_data if settings.demo_mode else None)

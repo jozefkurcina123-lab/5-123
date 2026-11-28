@@ -2,7 +2,7 @@
 
 import {api} from "../api.js";
 import {EVENTS, emit, prefs, state} from "../state.js";
-import {$, decimalComma, esc, eur, selectSegment, spinner, store} from "../util.js";
+import {$, decimalComma, esc, eur, macros, selectSegment, spinner, store} from "../util.js";
 import {fillCart} from "./cart.js";
 
 const CHIPS = ["niečo ľahké", "poriadne sa najesť", "kuracie", "sladké na koniec"];  // diéta je v profile
@@ -96,7 +96,7 @@ function optionCard(o, index) {
       <span class="badge t${o.tier}">${o.tier === 0 ? "bez dotácie" : `prah ${eur(o.threshold)}`}</span>
     </div>
     <div class="meals">${meals}</div>
-    <div class="nutri" title="Odhad AI · najnižšia istota v kombinácii ${decimalComma(n.confidence)}">Odhad AI: ~${n.protein_g} g bielkovín · ~${n.kcal} kcal${n.unknown_items ? ` · ${n.unknown_items} položiek bez odhadu` : ""}</div>
+    <div class="nutri" title="Odhad AI · najnižšia istota v kombinácii ${decimalComma(n.confidence)}">Odhad AI: ~${n.kcal} kcal · ${macros(n)}${n.unknown_items ? ` · ${n.unknown_items} položiek bez odhadu` : ""}</div>
     <div class="bar" title="Nákup vs. prah dotácie"><i style="width:${Math.min(100, o.total / scale * 100)}%"></i><s style="left:${o.threshold / scale * 100}%"></s></div>
     <div class="sum">
       <span class="muted">Spolu</span><span class="price">${eur(o.total)}</span>
@@ -153,7 +153,7 @@ function whyPanel(o) {
     ${next}
     <h4>Prílohy</h4><ul>${w.sides.map(sideExplanation).join("")}</ul>
     <h4>Makrá ${SOURCE.ai(w.estimate_confidence)}</h4>
-    <p>~${o.nutrition.protein_g} g bielkovín, ~${o.nutrition.kcal} kcal. AI odhad z názvu a gramáže, nie meranie.</p>
+    <p>~${o.nutrition.kcal} kcal · bielkoviny ${o.nutrition.protein_g} g · sacharidy ${o.nutrition.carbs_g ?? "?"} g · tuky ${o.nutrition.fat_g ?? "?"} g · vláknina ${o.nutrition.fiber_g ?? "?"} g · cukry ${o.nutrition.sugar_g ?? "?"} g · soľ ${o.nutrition.salt_g ?? "?"} g. AI odhad z názvu a gramáže, nie meranie.</p>
     ${rejected}
   </details>`;
 }

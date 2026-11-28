@@ -1,4 +1,4 @@
-"""Sledovanie kcal a bielkovín z toho, čo študent naozaj zjedol.
+"""Sledovanie kcal a živín (bielkoviny, sacharidy, tuky, vláknina, cukry, soľ) z toho, čo študent naozaj zjedol.
 
 Zjedené = položky z nákupov potvrdených v appke (košík -> „Pridať nákup“), takže netreba nič zapisovať ručne.
 Makrá sú **Odhad AI** z cache anotácií (podľa názvu jedla); jedlo bez odhadu sa nepočíta a appka to povie.
@@ -19,22 +19,30 @@ WEEK_DAYS = 7
 Lookup = Callable[[str], dict | None]  # názov jedla -> anotácia (alebo None)
 
 
+NUTRIENTS = ("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g", "salt_g")  # + cukry, soľ
+
+
+def _round(key: str, value: float) -> float:
+    return round(value) if key == "kcal" else round(value, 1)
+
+
 def summarize(items: list[dict], lookup: Lookup) -> dict:
-    """Súčet kcal a bielkovín za zoznam jedál {name, qty}. Jedlá bez odhadu AI sa iba spočítajú."""
-    lines, kcal, protein, unknown, confidence = [], 0.0, 0.0, 0, 1.0
+    """Súčet kcal a makier za zoznam jedál {name, qty}. Jedlá bez odhadu AI sa iba spočítajú."""
+    totals = dict.fromkeys(NUTRIENTS, 0.0)
+    lines, unknown, confidence = [], 0, 1.0
     for it in items:
         a = lookup(it["name"]) or {}
         qty = it.get("qty", 1)
         if has_macros(a):
-            kcal += a["kcal"] * qty
-            protein += a["protein_g"] * qty
+            line = {key: _round(key, a.get(key, 0) * qty) for key in NUTRIENTS}  # .get: staršia cache bez S/T/V
+            for key in NUTRIENTS:
+                totals[key] += a.get(key, 0) * qty
             confidence = min(confidence, a.get("confidence", 1.0))
-            lines.append({"name": it["name"], "qty": qty, "kcal": round(a["kcal"] * qty),
-                          "protein_g": round(a["protein_g"] * qty, 1), "estimated": True})
+            lines.append({"name": it["name"], "qty": qty, **line, "estimated": True})
         else:
             unknown += 1
-            lines.append({"name": it["name"], "qty": qty, "kcal": None, "protein_g": None, "estimated": False})
-    return {"kcal": round(kcal), "protein_g": round(protein, 1), "items": lines, "unknown_items": unknown,
+            lines.append({"name": it["name"], "qty": qty, **dict.fromkeys(NUTRIENTS), "estimated": False})
+    return {**{key: _round(key, totals[key]) for key in NUTRIENTS}, "items": lines, "unknown_items": unknown,
             "confidence": round(confidence, 2) if lines and unknown < len(lines) else None}
 
 
@@ -53,17 +61,15 @@ class NutritionService:
         for offset in range(WEEK_DAYS):
             day = (first + timedelta(days=offset)).isoformat()
             total = summarize([it for it in eaten if it["date"] == day], self.lookup)
-            week.append({"date": day, "kcal": total["kcal"], "protein_g": total["protein_g"],
-                         "has_data": bool(total["items"])})
+            week.append({"date": day, **{key: total[key] for key in NUTRIENTS}, "has_data": bool(total["items"])})
         active = [d for d in week if d["has_data"]]
         prefs = self.preferences.get(uid)[2]
         return {
             "date": date,
             "today": summarize([it for it in eaten if it["date"] == date], self.lookup),
             "week": week,
-            "average": {"kcal": round(sum(d["kcal"] for d in active) / len(active)) if active else 0,
-                        "protein_g": round(sum(d["protein_g"] for d in active) / len(active), 1) if active else 0,
-                        "days": len(active)},
+            "average": {**{key: _round(key, sum(d[key] for d in active) / len(active)) if active else 0
+                           for key in NUTRIENTS}, "days": len(active)},
             "targets": {"kcal": prefs.kcal_target or None, "protein_g": prefs.min_protein_g or None},
             "label": "Odhad AI",
         }
