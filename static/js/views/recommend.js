@@ -6,6 +6,8 @@ import {$, decimalComma, esc, eur, macros, spinner, store, syncMulti} from "../u
 import {fillCart} from "./cart.js";
 
 const CHIPS = ["niečo ľahké", "poriadne sa najesť", "kuracie", "sladké na koniec"];  // diéta je v profile
+const MAX_CRAVING = 500;  // rovnaký limit, aký vynucuje API (schemas.RecommendRequest.craving)
+const CRAVING_TOO_LONG = `Dopyt môže mať najviac ${MAX_CRAVING} znakov. Skráť ho a skús to znova.`;
 // prahy pásiem z tabuľky TUKE (documentation.md kap. 2): n dotácií od daného dňového súčtu, 1 dotácia = 2,40 €
 const TIER_THRESHOLDS = [4.20, 8.40, 12.60, 16.80, 21.00, 25.20, 29.40, 33.60];
 const SUBSIDY = 2.40;
@@ -23,12 +25,15 @@ export function initRecommend() {
     if (!e.target.matches(".chip")) return;
     const craving = $("#craving");
     craving.value = (craving.value.trim() ? craving.value.trim() + ", " : "") + e.target.textContent;
+    updateCravingCount();
   });
   $("#tier").insertAdjacentHTML("beforeend", TIER_THRESHOLDS.map((t, i) =>
     `<option value="${i + 1}">${eur(t)} → −${eur((i + 1) * SUBSIDY)} (${i + 1}× dotácia)</option>`).join(""));
   $("#tier").value = state.tier;
   $("#tier").addEventListener("change", e => { state.tier = e.target.value; });
   $("#craving").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) recommend(); });
+  $("#craving").addEventListener("input", updateCravingCount);
+  updateCravingCount();
   $("#go").addEventListener("click", recommend);
   $("#canteen").addEventListener("change", () => {
     // výber si pamätáme aj pre jedálne, ktoré dnes nevaria (zajtra sa zase ukážu zaškrtnuté)
@@ -62,7 +67,32 @@ export function clearResult() {
   $("#result").innerHTML = `<div class="empty">Zatiaľ žiadne odporúčanie. Napíš, na čo máš chuť, a stlač <b>Vyskladaj mi jedlo</b>.</div>`;
 }
 
+/** Počítadlo znakov dopytu a hláška pri prekročení limitu API. */
+function updateCravingCount() {
+  const len = $("#craving").value.length;
+  const over = len > MAX_CRAVING;
+  const counter = $("#cravingCount");
+  counter.textContent = `${len}/${MAX_CRAVING}`;
+  counter.classList.toggle("over", over);
+  showCravingErr(over ? CRAVING_TOO_LONG : "");
+  return over;
+}
+
+function showCravingErr(msg) {
+  const box = $("#cravingErr");
+  box.hidden = !msg;
+  box.textContent = msg || "";
+  $("#craving").classList.toggle("invalid", Boolean(msg));
+  $("#craving").setAttribute("aria-invalid", String(Boolean(msg)));
+}
+
 async function recommend() {
+  // limit drží aj API; kontrolujeme vopred, aby sa nič neodosielalo a text ostal v poli
+  if (updateCravingCount()) {
+    $("#craving").focus();
+    $("#result").innerHTML = `<div class="empty err">${esc(CRAVING_TOO_LONG)}</div>`;
+    return;
+  }
   const button = $("#go");
   button.disabled = true;
   button.innerHTML = spinner("AI vyberá…");

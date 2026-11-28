@@ -184,6 +184,10 @@ ul.cart.day li { grid-template-columns: 1fr auto auto; }
 .sum .muted { color: var(--muted); }
 .empty { color: var(--muted); padding: 32px; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius); }
 .err { color: var(--bad); }
+/* chyba pri konkrétnom poli: text pod vstupom, červený rámik (auth aj profil) */
+.field-err { margin-top: 4px; font-size: 13px; }
+.field-err[hidden] { display: none; }
+input.invalid, textarea.invalid { border-color: var(--bad); }
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: s .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
 @keyframes s { to { transform: rotate(360deg); } }
 
@@ -408,6 +412,8 @@ body[data-page="profile"] #cartPanel, body[data-page="profile"] #askPanel { disp
 body[data-page="report"] #askPanel { display: none; }
 
 .ask-h { margin-top: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.ask-max { font-size: 12px; font-weight: 400; color: var(--muted); }
+.ask-count { margin-top: 2px; text-align: right; font-variant-numeric: tabular-nums; }
 #askPanel textarea { min-height: 0; }
 #askPanel .go { margin-top: 12px; }
 details.more { margin-top: 10px; font-size: 13px; }

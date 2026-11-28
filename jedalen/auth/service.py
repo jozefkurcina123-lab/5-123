@@ -12,7 +12,8 @@ from .throttle import LoginThrottle
 
 MIN_PASSWORD_LENGTH = 8
 MAX_NAME_LENGTH = 60
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# lokálna časť, @, doména s aspoň jednou bodkou a neprázdnymi časťami: matus@t neprejde, matus@tuke.sk áno
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$")
 
 
 class AuthError(Exception):

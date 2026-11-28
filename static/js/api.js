@@ -1,5 +1,34 @@
 // Volania backendu. Chyby API (aj s textom "detail") sa vyhodia ako Error so statusom.
 
+// FastAPI vracia pri validačných chybách `detail` ako zoznam objektov {type, loc, msg, ctx}.
+// Preložíme najčastejšie typy, aby používateľ nevidel "Chyba: [object Object]".
+const VALIDATION_MESSAGES = {
+  string_too_long: d => `Text je príliš dlhý (max. ${d?.ctx?.max_length} znakov).`,
+  string_too_short: d => `Text je príliš krátky (min. ${d?.ctx?.min_length} znakov).`,
+  missing: () => "Chýba povinný údaj.",
+  json_invalid: () => "Neplatný formát požiadavky.",
+  int_parsing: () => "Očakávané je celé číslo.",
+  float_parsing: () => "Očakávané je číslo.",
+  greater_than: d => `Hodnota musí byť väčšia ako ${d?.ctx?.gt}.`,
+  greater_than_equal: d => `Hodnota musí byť aspoň ${d?.ctx?.ge}.`,
+  less_than_equal: d => `Hodnota môže byť najviac ${d?.ctx?.le}.`,
+};
+
+const validationText = d => (VALIDATION_MESSAGES[d?.type]?.(d)) || d?.msg || "";
+
+/** `detail` z API -> text pre používateľa (nikdy "[object Object]"). */
+export function errorText(detail, fallback = "") {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const msgs = detail.map(d => (typeof d === "string" ? d : validationText(d))).filter(Boolean);
+    if (msgs.length) return [...new Set(msgs)].join(" ");
+  } else if (detail && typeof detail === "object") {
+    const msg = validationText(detail);
+    if (msg) return msg;
+  }
+  return fallback;
+}
+
 async function request(method, url, body) {
   const r = await fetch(url, {
     method,
@@ -8,8 +37,9 @@ async function request(method, url, body) {
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const err = new Error(data.detail || r.statusText);
+    const err = new Error(errorText(data.detail, r.statusText || `Chyba ${r.status}`));
     err.status = r.status;
+    err.detail = data.detail;
     throw err;
   }
   return data;

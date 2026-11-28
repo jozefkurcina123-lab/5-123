@@ -73,6 +73,7 @@
       </div>
       <label for="authEmail">E-mail</label>
       <input type="email" id="authEmail" name="email" maxlength="254" required placeholder="jan@tuke.sk" autocomplete="email">
+      <div class="err field-err" id="authEmailErr" hidden></div>
       <label for="authPass">Heslo</label>
       <input type="password" id="authPass" name="password" required minlength="8" placeholder="min. 8 znakov" autocomplete="current-password">
       <div class="err" id="authErr" hidden></div>
@@ -90,8 +91,10 @@
   <aside>
     <div class="panel" id="cartPanel"></div>
     <div class="panel" id="askPanel">
-      <label for="craving" class="ask-h">Na čo máš dnes chuť?</label>
+      <label for="craving" class="ask-h">Na čo máš dnes chuť? <span class="hint ask-max">max. 500 znakov</span></label>
       <textarea id="craving" rows="2" placeholder="napr. niečo ľahké, alebo poriadne sa najesť"></textarea>
+      <div class="hint ask-count" id="cravingCount">0/500</div>
+      <div class="err" id="cravingErr" hidden></div>
       <div class="chips" id="chips"></div>
       <button class="go" id="go">Vyskladaj mi jedlo</button>
 
