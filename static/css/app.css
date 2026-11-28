@@ -338,7 +338,7 @@ details.why .muted { color: var(--muted); }
 
   /* každá záložka ukáže len svoje panely */
   body[data-page="menu"] aside > .panel:not(#cartPanel),
-  body[data-page="report"] aside,
+  body[data-page="report"] aside > .panel:not(#nutritionPanel),
   body[data-page="ai"] #prefsPanel, body[data-page="ai"] #calendarPanel,
   body[data-page="profile"] #askPanel { display: none; }
   body[data-page="profile"] #page > section { order: -1; }  /* najprv profil, potom preferencie a kalendár */
@@ -426,3 +426,28 @@ details.more label:first-of-type { margin-top: 8px; }
 body[data-page="profile"] .daybar, body[data-page="report"] .daybar { display: none; }
 /* prázdny deň bez nákupov: len odkaz „+ Pridať nákup mimo lístka“, bez nadpisu „(zatiaľ nič)“ */
 .today:not(:has(ul)) h3 { display: none; }
+
+/* ---------- sledovanie kcal a bielkovín ---------- */
+body[data-page="ai"] #nutritionPanel, body[data-page="profile"] #nutritionPanel { display: none; }
+#nutritionPanel h2 { display: flex; align-items: center; gap: 8px; }
+.nut-row { margin: 10px 0; }
+.nut-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; }
+.nut-line b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.nut-cart { color: var(--accent); font-size: 12px; font-weight: 600; }
+.nut-target { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.nut-bar { display: flex; height: 8px; margin-top: 4px; border-radius: 8px; background: var(--line); overflow: hidden; }
+.nut-bar i { background: var(--accent); }
+.nut-bar b { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.nut-goal { display: inline-block; font-size: 12px; color: var(--accent); font-weight: 600; text-decoration: none; margin-bottom: 4px; }
+.nut-week { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.nut-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 64px; align-items: end; }
+.nut-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 3px; }
+.nut-col i { width: 100%; min-height: 2px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.nut-col.on i { background: var(--accent); }
+.nut-col span { font-size: 10px; color: var(--muted); }
+.nut-col.on span { color: var(--ink); font-weight: 700; }
+.nut-items { margin-top: 10px; font-size: 13px; }
+.nut-items summary { cursor: pointer; color: var(--muted); }
+.nut-items ul { list-style: none; padding: 0; margin: 6px 0 0; }
+.nut-items li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px dashed var(--line); }
+.nut-items li span:last-child { color: var(--muted); white-space: nowrap; }

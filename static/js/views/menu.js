@@ -70,6 +70,7 @@ async function loadAnnotations(date) {
     $("#annStatus").textContent = "kcal a bielkoviny: odhad AI"
       + (unknown ? ` · ${unknown} bez odhadu` : "");
     renderMenu();
+    emit(EVENTS.ANNOTATED);
   } catch (e) {
     if (date === state.date) $("#annStatus").innerHTML = `<span class="err">AI anotácia zlyhala: ${esc(e.message)}</span>`;
   }

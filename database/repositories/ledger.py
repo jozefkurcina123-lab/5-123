@@ -82,6 +82,18 @@ class LedgerRepository:
                             (uid, date, amount, canteen, eligible, basket_id))
         return basket_id
 
+    def eaten(self, uid: int, first: str, last: str) -> list[dict]:
+        """Jedlá z potvrdených nákupov (košíkov) v dňoch [first, last] - pre sledovanie kcal a bielkovín.
+
+        Košík, ktorého nákupy používateľ z evidencie zmazal, sa nepočíta (ledger -> basket nemá kaskádu)."""
+        with self.db.connect() as con:
+            rows = con.execute(
+                "SELECT b.date, b.items_json FROM basket b WHERE b.user_id=%s AND b.date BETWEEN %s AND %s "
+                "AND EXISTS (SELECT 1 FROM ledger l WHERE l.basket_id = b.id) ORDER BY b.date, b.id",
+                (uid, first, last)).fetchall()
+        return [{"date": r["date"].isoformat(), "name": line["name"], "qty": int(line.get("qty", 1))}
+                for r in rows for line in r["items_json"]]
+
     def delete(self, entry_id: int) -> None:
         """Zmaže ručný alebo potvrdený nákup; seed dáta ostávajú."""
         with self.db.connect() as con:

@@ -205,7 +205,32 @@ Posledné meranie: **8 454** kombinácií, ktoré by študent musel prepočíta�
 
 ---
 
-## 7. Čo ďalej
+## 7. Sledovanie kalórií a bielkovín
+
+**Pre študenta:** appka sama sčítava, čo zjedol — bez ručného zapisovania. Zjedené = jedlá z nákupov
+potvrdených tlačidlom **„Pridať nákup“**, makrá sú **Odhad AI** (rovnaké ako pri jedlách v lístku).
+
+- **Dnes zjedené:** kcal a bielkoviny voči cieľu z profilu (pásik); čo je v košíku, je vidno ako
+  „+640 v košíku“ ešte **pred** nákupom → študent vie, či ním dorovná cieľ bielkovín.
+- **Posledných 7 dní:** stĺpce kcal po dňoch + priemer (iba dni, keď niečo kúpil cez appku).
+- **„Čo som dnes zjedol“:** rozbaľovací zoznam jedál s kcal a bielkovinami.
+- Bez cieľa v profile ukáže odkaz „Nastav si cieľ kalórií a bielkovín“.
+- Kde: desktop — ľavý stĺpec pod AI formulárom; mobil — záložka **Report** nad mesačným reportom.
+
+**Čo sa nepočíta (a appka to povie):** jedlo bez odhadu AI (non-ideal C — nehádame), ručne zadané nákupy
+mimo lístka (nemajú názov jedla) a nákupy, ktoré si používateľ z evidencie zmazal.
+
+| | |
+|---|---|
+| API | `GET /api/nutrition?date=YYYY-MM-DD` (prihlásený) → `today`, `week` (7 dní), `average`, `targets`; zlý dátum → 422 |
+| Backend | `jedalen/services/nutrition.py` (`summarize` je čistá funkcia), čítanie `LedgerRepository.eaten()` v `database/repositories/ledger.py` |
+| Databáza | **bez zmeny schémy** — číta `basket.items_json` existujúcich nákupov |
+| Frontend | `static/js/views/nutrition.js`, panel `#nutritionPanel`, udalosť `ANNOTATED` (odhad z košíka po dobehnutí AI) |
+| Testy | `tests/test_nutrition.py` (súčty, neznáme makrá, týždeň, priemer), `test_eaten_lists_confirmed_basket_items_only` v `tests/test_database.py` |
+
+---
+
+## 8. Čo ďalej
 
 Zoradené podľa prínosu pre demo; pri každom je, koho oblasť sa to týka.
 

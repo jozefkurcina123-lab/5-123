@@ -25,6 +25,7 @@ from .config import Settings
 from .menu.service import MenuFileCache, MenuService
 from .services.calendar import CalendarService, load_or_create_secret
 from .services.cart import CartService, PurchaseService
+from .services.nutrition import NutritionService
 from .services.prefetch import MenuPrefetcher, parse_times
 from .services.recommend import RecommendService
 from .services.report import ReportService
@@ -46,6 +47,7 @@ class Container:
     reports: ReportService
     prefetcher: MenuPrefetcher
     calendar: CalendarService
+    nutrition: NutritionService
 
 
 def build_container(settings: Settings) -> Container:
@@ -70,4 +72,5 @@ def build_container(settings: Settings) -> Container:
         reports=ReportService(ledger),
         prefetcher=MenuPrefetcher(menus, annotator, pairing, parse_times(settings.prefetch_times)),
         calendar=calendar,
+        nutrition=NutritionService(ledger, preferences, annotator.cache.get),
     )

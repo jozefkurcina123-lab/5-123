@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from datetime import date as Date
 
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -138,6 +139,12 @@ def build_router(c: Container) -> APIRouter:
     @api.get("/report")
     def report(month: str | None = None, user: User = Depends(me)):
         return c.reports.monthly(user.id, month)
+
+    @api.get("/nutrition")
+    def nutrition(date: Date, user: User = Depends(me)):
+        """Zjedené kcal a bielkoviny (z potvrdených nákupov, odhad AI): deň + posledných 7 dní.
+        Neplatný dátum odmietne FastAPI (422), nikdy nespadne."""
+        return c.nutrition.overview(user.id, date.isoformat())
 
     # --- kalendár obedov (odber v Google / Apple / Outlook kalendári)
     def base_url(request: Request) -> str:

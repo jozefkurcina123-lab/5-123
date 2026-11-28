@@ -29,4 +29,5 @@ export const EVENTS = {
   PROFILE_SELECTED: "profile:selected",
   PURCHASES_CHANGED: "purchases:changed",
   RECOMMENDED: "recommended",
+  ANNOTATED: "annotated",      // AI anotácie lístka dobehli
 };

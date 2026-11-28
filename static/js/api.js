@@ -39,4 +39,5 @@ export const api = {
   recommend: body => request("POST", "/api/recommend", body),
   report: () => request("GET", "/api/report"),
   calendar: () => request("GET", "/api/me/calendar"),
+  nutrition: date => request("GET", "/api/nutrition" + query({date})),
 };
