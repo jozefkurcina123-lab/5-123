@@ -62,6 +62,22 @@ def pick_top3(options: list[dict], prefs: Prefs, has_prefs: bool) -> list[dict]:
     return out
 
 
+def rank_with_preferred(options: list[dict], preferred: list[str], prefs: Prefs, has_prefs: bool,
+                        notices: list[str]) -> list[dict]:
+    """Top 3 najprv z obľúbených jedální (group="preferred"), potom top 3 zo všetkých (group="all")
+    bez kombinácií, ktoré už sú medzi obľúbenými."""
+    if not preferred:
+        return [{**o, "group": "all"} for o in pick_top3(options, prefs, has_prefs)]
+    favourite = set(preferred)
+    top = [{**o, "group": "preferred"} for o in pick_top3([o for o in options if o["canteen"] in favourite],
+                                                          prefs, has_prefs)]
+    if not top:
+        notices.append("Tvoje obľúbené jedálne dnes nemajú návrh, ukazujem najlepšie zo všetkých.")
+    shown = {(o["canteen"], _signature(o)) for o in top}
+    rest = pick_top3([o for o in options if (o["canteen"], _signature(o)) not in shown], prefs, has_prefs)
+    return top + [{**o, "group": "all"} for o in rest]
+
+
 def criterion_detail(key: str, option: dict, pool: list[dict], prefs: Prefs, has_prefs: bool) -> str:
     """Krátke zdôvodnenie, prečo kartička vyhrala svoje kritérium (čísla presne z výpočtu)."""
     if key == "cheapest":

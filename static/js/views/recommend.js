@@ -2,7 +2,7 @@
 
 import {api} from "../api.js";
 import {EVENTS, emit, prefs, state} from "../state.js";
-import {$, decimalComma, esc, eur, macros, spinner, store} from "../util.js";
+import {$, decimalComma, esc, eur, macros, spinner, store, syncMulti} from "../util.js";
 import {fillCart} from "./cart.js";
 
 const CHIPS = ["niečo ľahké", "poriadne sa najesť", "kuracie", "sladké na koniec"];  // diéta je v profile
@@ -50,6 +50,7 @@ export function fillCanteenSelect() {
   const saved = new Set(store.get("canteens", []));
   $("#canteen").innerHTML = state.menu.canteens.filter(c => c.items.length).map(c =>
     `<label><input type="checkbox" value="${esc(c.name)}"${saved.has(c.name) ? " checked" : ""}> ${esc(c.name)}</label>`).join("");
+  syncMulti($("#canteen").closest("details"));
 }
 
 /** Zaškrtnuté jedálne; prázdne pole = všetky otvorené. */
@@ -89,9 +90,18 @@ function renderResult(d) {
     return;
   }
   // sekcie podľa stupňa dotácie; v každej 3 víťazi rôznych kritérií
+  // pri obľúbených jedálňach z profilu: najprv návrhy z nich, potom najlepšie zo všetkých
+  const grouped = d.options.some(o => o.group === "preferred");
+  const cardsHtml = cards => `<div class="opts">${cards.map(([o, i]) => optionCard(o, i)).join("")}</div>`;
   const sections = TIER_TITLES.map((_, tier) => {
     const cards = d.options.map((o, i) => [o, i]).filter(([o]) => o.tier === tier);
-    return cards.length ? `<h3 class="tier-h">${TIER_TITLES[tier]}</h3><div class="opts">${cards.map(([o, i]) => optionCard(o, i)).join("")}</div>` : "";
+    if (!cards.length) return "";
+    if (!grouped) return `<h3 class="tier-h">${TIER_TITLES[tier]}</h3>${cardsHtml(cards)}`;
+    const groups = [["preferred", "Z tvojich obľúbených jedální"], ["all", "Najlepšie zo všetkých jedální"]]
+      .map(([key, title]) => [key, title, cards.filter(([o]) => o.group === key)])
+      .filter(([, , list]) => list.length)
+      .map(([key, title, list]) => `<h4 class="group-h ${key}">${title}</h4>${cardsHtml(list)}`).join("");
+    return `<h3 class="tier-h">${TIER_TITLES[tier]}</h3>${groups}`;
   }).join("");
   $("#result").innerHTML = `
     ${(d.notices || []).map(n => `<div class="warn warn">${esc(n)}</div>`).join("")}

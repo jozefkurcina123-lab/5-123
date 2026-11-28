@@ -23,6 +23,13 @@ export function selectSegment(container, button) {
   return button.dataset.v;
 }
 
+/** Text rozbaľovacieho výberu s checkboxmi (<details class="multi">): „Všetky otvorené“ / „Názov“ / „Názov + 2 ďalšie“. */
+export function syncMulti(details) {
+  const names = [...details.querySelectorAll("input:checked")].map(i => i.value);
+  details.querySelector("summary").textContent = !names.length ? details.dataset.empty
+    : names.length === 1 ? names[0] : `${names[0]} + ${names.length - 1} ${names.length === 2 ? "ďalšia" : names.length < 6 ? "ďalšie" : "ďalších"}`;
+}
+
 /** Trvalé nastavenia prehliadača (profil, košík pre deň, jedáleň). */
 export const store = {
   get: (key, fallback) => {

@@ -164,10 +164,30 @@ def test_concurrent_start_seeds_only_once(pg_url):
 def test_schema_version_mismatch_is_reported_not_dropped(pg_url):
     db = Database(pg_url)
     with db.connect() as con:
-        con.execute("UPDATE schema_meta SET version = %s", (SCHEMA_VERSION - 1,))
+        con.execute("UPDATE schema_meta SET version = %s", (SCHEMA_VERSION + 1,))  # novšia DB než aplikácia
     db.close()
     with pytest.raises(SchemaMismatch):
         Database(pg_url).connect().__enter__()
+
+
+def test_v5_database_is_migrated_without_data_loss(pg_url, uid):
+    with psycopg.connect(pg_url, autocommit=True) as con:  # stav pred v6: bez stĺpca, verzia 5
+        con.execute("ALTER TABLE preferences DROP COLUMN preferred_canteens")
+        con.execute("UPDATE schema_meta SET version = 5")
+        con.execute("INSERT INTO preferences(user_id, diet) VALUES (%s, 'vegan')", (uid,))
+    db = Database(pg_url)
+    uid_, _, prefs = ProfileRepository(db).get(uid)
+    with db.connect() as con:
+        assert con.execute("SELECT version FROM schema_meta").fetchone()["version"] == SCHEMA_VERSION
+    db.close()
+    assert (prefs.diet, prefs.preferred_canteens) == ("vegan", [])
+
+
+def test_preferred_canteens_roundtrip(db, uid):
+    with db.connect() as con:
+        write_prefs(con, uid, Prefs())
+    ProfileRepository(db).save_prefs(uid, Prefs(preferred_canteens=["Bistro Urbánkova 2", "Jedáleň Jedlíkova 7"]))
+    assert ProfileRepository(db).get(uid)[2].preferred_canteens == ["Bistro Urbánkova 2", "Jedáleň Jedlíkova 7"]
 
 
 def _create_old_schema(url: str, version: int | None) -> None:
@@ -185,7 +205,10 @@ def _has_email_column(url: str) -> bool:
                            "WHERE table_name = 'user' AND column_name = 'email'").fetchone() is not None
 
 
-@pytest.mark.parametrize("version", [SCHEMA_VERSION - 1, None], ids=["old-version", "no-schema-meta"])
+OLD_VERSION = 3  # bez automatickej migrácie (tie sú len od v5, viď MIGRATIONS)
+
+
+@pytest.mark.parametrize("version", [OLD_VERSION, None], ids=["old-version", "no-schema-meta"])
 def test_old_schema_tables_raise_mismatch_before_touching_them(pg_url, version):
     """Nová schema.sql sa nad starými tabuľkami nesmie spustiť (padla by na stĺpci email -> HTTP 500)."""
     _create_old_schema(pg_url, version)
@@ -203,7 +226,7 @@ def test_schema_mismatch_returns_503_with_instructions(pg_url):
     from jedalen.config import load_settings
     from jedalen.container import build_container
 
-    _create_old_schema(pg_url, SCHEMA_VERSION - 1)
+    _create_old_schema(pg_url, OLD_VERSION)
     settings = dataclasses.replace(load_settings(), database_url=pg_url)
     with TestClient(create_app(build_container(settings))) as client:
         r = client.post("/api/auth/register",

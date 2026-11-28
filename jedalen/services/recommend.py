@@ -20,7 +20,7 @@ from ..money import ZERO, dec, eur
 from ..planner.explain import explain_option
 from ..planner.meals import nutrition, split_meals
 from ..planner.optimizer import Combo, ComboSearch
-from ..planner.ranking import pick_top3
+from ..planner.ranking import rank_with_preferred
 from ..planner.scoring import ItemScores, score_items
 from ..profiles import Prefs
 from ..subsidy import MIN_THRESHOLD, TIERS, subsidy_band
@@ -84,10 +84,12 @@ class RecommendService:
         prefs = self.preferences.get(user.id)[2] if user else (req.prefs or Prefs())
         ctx = self._context(req, user.id if user else None, prefs)
         plans = self._tier_plans(req.tier, prefs, ctx)
-        options = [opt for canteen in ctx.canteens if self._canteen_eligible(canteen, req, plans)
+        # ručný výber jedální vo "Viac možností" má prednosť pred obľúbenými z profilu
+        preferred = [] if req.canteens else prefs.preferred_canteens
+        options = [opt for canteen in ctx.canteens if self._canteen_eligible(canteen, req, plans, preferred)
                    for plan in plans for opt in self._options(canteen, plan, ctx)]
         has_prefs = bool(prefs.dislikes.strip() or req.craving.strip())
-        options = pick_top3(options, prefs, has_prefs)
+        options = rank_with_preferred(options, preferred, prefs, has_prefs, ctx.notices)
         explained = _best_match(options) if has_prefs else None
         explanation = self.matcher.explain(explained, options, prefs.dislikes, req.craving) if explained else ""
         return {
@@ -142,9 +144,10 @@ class RecommendService:
         return affordable
 
     @staticmethod
-    def _canteen_eligible(canteen: dict, req: Request, plans: list[TierPlan]) -> bool:
-        """Kaviarne bez hlavných jedál iba ak si ich používateľ vybral alebo ide o návrh bez dotácie."""
-        return bool(req.canteens) or plans == [NO_SUBSIDY] or any(it["role"] == Role.MAIN for it in canteen["items"])
+    def _canteen_eligible(canteen: dict, req: Request, plans: list[TierPlan], preferred: list[str]) -> bool:
+        """Kaviarne bez hlavných jedál iba ak si ich používateľ vybral (ručne alebo ako obľúbenú)
+        alebo ide o návrh bez dotácie."""
+        return bool(req.canteens) or canteen["name"] in preferred or plans == [NO_SUBSIDY] or any(it["role"] == Role.MAIN for it in canteen["items"])
 
     # --- návrhy
     def _options(self, canteen: dict, plan: TierPlan, ctx: Context) -> list[dict]:

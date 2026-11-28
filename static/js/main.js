@@ -1,13 +1,13 @@
 // Vstupný bod: inicializácia pohľadov, smerovanie medzi záložkami a prepojenie udalostí.
 
 import {EVENTS, on, state} from "./state.js";
-import {$, $$} from "./util.js";
+import {$, $$, syncMulti} from "./util.js";
 import {initCalendar, renderCalendar} from "./views/calendar.js";
 import {initCart, loadCartForDay, updateCart} from "./views/cart.js";
 import {initMenu, loadMenu, renderMenu} from "./views/menu.js";
 import {initMobile} from "./views/mobile.js";
 import {loadNutrition, renderNutrition} from "./views/nutrition.js";
-import {initAuth, renderProfilePage} from "./views/profile.js";
+import {initAuth, renderPreferredCanteens, renderProfilePage} from "./views/profile.js";
 import {loadReport} from "./views/report.js";
 import {clearResult, fillCanteenSelect, initRecommend} from "./views/recommend.js";
 import {renderPrefsSummary} from "./views/summary.js";
@@ -40,11 +40,18 @@ function goHome(e) {
   renderMenu();
 }
 
+// rozbaľovacie výbery jedální: text v hlavičke podľa zaškrtnutých, zatvoriť po kliknutí mimo
+document.addEventListener("change", e => { const multi = e.target.closest("details.multi"); if (multi) syncMulti(multi); });
+document.addEventListener("click", e => {
+  $$("details.multi[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; });
+});
+
 // --- kto na čo reaguje
 on(EVENTS.MENU_LOADED, () => {
   loadCartForDay();
   loadNutrition();
   fillCanteenSelect();
+  renderPreferredCanteens();  // zoznam jedální poznáme až z lístka
   clearResult();  // odporúčanie patrí k inému dňu
   renderMenu();
   updateCart();

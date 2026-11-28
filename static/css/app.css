@@ -409,7 +409,20 @@ details.more summary::-webkit-details-marker { display: none; }
 details.more summary::before { content: "+ "; }
 details.more[open] summary::before { content: "− "; }
 details.more > label:first-of-type { margin-top: 8px; }
-details.more .checks { flex-direction: column; gap: 6px; }  /* názvy jedální sú dlhé - pod sebou */
+details.more .checks, .checks.col { flex-direction: column; gap: 6px; }  /* názvy jedální sú dlhé - pod sebou */
+/* rozbaľovací výber s checkboxmi (jedálne): vyzerá ako <select>, zoznam sa otvorí ako vrstva nad obsahom */
+details.multi { position: relative; font-size: 14px; }
+details.multi > summary { list-style: none; cursor: pointer; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 30px 8px 10px; color: var(--ink); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+details.multi > summary::-webkit-details-marker { display: none; }
+details.multi > summary::before { content: none; }
+details.multi > summary::after { content: "▾"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+details.multi[open] > summary { border-color: var(--accent); }
+details.multi > .checks { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 260px; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+details.multi > .checks label { padding: 2px 0; cursor: pointer; }
+.group-h { font-size: 12px; margin: 4px 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.group-h.all { margin-top: 16px; }
 .prefs-summary { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px;
   border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-decoration: none; }
 .prefs-summary b { color: var(--ink); font-weight: 600; }

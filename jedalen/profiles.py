@@ -20,6 +20,7 @@ class Prefs(BaseModel):
     one_meal_only: bool = False
     allergens: list[int] = []
     kcal_target: int = Field(0, ge=0, le=6000)             # mäkký cieľ
+    preferred_canteens: list[str] = Field(default_factory=list, max_length=20)  # návrhy z nich idú prvé
 
 
 class ProfileNotFound(Exception):

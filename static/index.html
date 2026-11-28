@@ -89,8 +89,11 @@
       <!-- zriedka menené voľby: skryté, nech formulár ostane jednoduchý -->
       <details class="more">
         <summary>Viac možností</summary>
-        <label>Jedálne <span class="hint" id="canteenHint">(nič nezaškrtnuté = všetky otvorené)</span></label>
-        <div class="checks" id="canteen"></div>
+        <label>Jedálne</label>
+        <details class="multi" data-empty="Všetky otvorené">
+          <summary></summary>
+          <div class="checks col" id="canteen"></div>
+        </details>
         <label for="tier">Stupeň dotácie</label>
         <!-- stupne 1-8 podľa tabuľky TUKE doplní recommend.js -->
         <select id="tier"></select>
@@ -125,6 +128,11 @@
           </div>
           <label for="dislikes">Čo nemám rád (AI to zohľadní)</label>
           <textarea id="dislikes" name="dislikes" placeholder="napr. brokolica, bravčové, pikantné"></textarea>
+          <label>Obľúbené jedálne <span class="hint">(najprv uvidíš návrhy z nich)</span></label>
+          <details class="multi" data-empty="Žiadne (všetky rovnako)">
+            <summary></summary>
+            <div class="checks col" id="prefCanteens"></div>
+          </details>
           <label>Alergény, ktoré vylúčiť</label>
           <div class="allergens" id="allergens"></div>
           <div class="hint" id="prefsSaved">Ukladá sa do profilu.</div>
