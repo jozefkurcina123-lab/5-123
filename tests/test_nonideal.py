@@ -13,7 +13,7 @@ from jedalen.planner.optimizer import ComboSearch
 from jedalen.planner.scoring import ItemScores
 from jedalen.profiles import Prefs
 from jedalen.services.cart import CartService
-from jedalen.services.recommend import NO_SUBSIDY, Context, RecommendService
+from jedalen.services.recommend import NO_SUBSIDY, Context, RecommendService, TierPlan
 
 DATE = "2026-11-30"
 
@@ -152,6 +152,31 @@ def test_budget_below_threshold_returns_no_subsidy_plan():
                   pairs=PairScores({}), base=D("0"), base_value=D("0"))
     assert RecommendService._tier_plans("auto", ctx.prefs, ctx) == [NO_SUBSIDY]
     assert ctx.notices == ["S rozpočtom 3,50 € nedosiahneš hranicu 4,20 € pre dotáciu. Návrh je bez dotácie."]
+
+
+# --- výber stupňa dotácie 1-8 z dropdownu
+
+def _ctx(budget=None):
+    return Context(menu=MENU, canteens=[], prefs=Prefs(max_budget=budget), scores=ItemScores(),
+                   pairs=PairScores({}), base=D("0"), base_value=D("0"))
+
+
+def test_explicit_high_tier_plans_one_meal_per_subsidy():
+    ctx = _ctx()
+    assert RecommendService._tier_plans("5", ctx.prefs, ctx) == [TierPlan(4, 5)]
+    assert ctx.notices == []
+
+
+def test_tier_over_budget_falls_back_to_highest_affordable():
+    ctx = _ctx(budget=13.00)  # stačí na 12,60 € (3 dotácie), nie na 21,00 € (5)
+    assert RecommendService._tier_plans("5", ctx.prefs, ctx) == [TierPlan(2, 3)]
+    assert ctx.notices == ["Rozpočet 13,00 € nestačí na 5 dotácií (21,00 €), ukazujem 3 dotácie."]
+
+
+def test_auto_over_budget_keeps_one_subsidy():
+    ctx = _ctx(budget=6.00)
+    assert RecommendService._tier_plans("auto", ctx.prefs, ctx) == [TierPlan(0, 1)]
+    assert ctx.notices == ["Rozpočet 6,00 € nestačí na 2 dotácie (8,40 €), ukazujem 1 dotáciu."]
 
 
 # --- denný súčet naprieč prevádzkami (spec 3.3): ráno káva v bufete + obed

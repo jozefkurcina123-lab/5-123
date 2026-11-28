@@ -2,11 +2,18 @@
 
 import {api} from "../api.js";
 import {EVENTS, emit, prefs, state} from "../state.js";
-import {$, decimalComma, esc, eur, macros, selectSegment, spinner, store} from "../util.js";
+import {$, decimalComma, esc, eur, macros, spinner, store} from "../util.js";
 import {fillCart} from "./cart.js";
 
 const CHIPS = ["niečo ľahké", "poriadne sa najesť", "kuracie", "sladké na koniec"];  // diéta je v profile
-const TIER_TITLES = {0: "Bez dotácie (rozpočet pod 4,20 €)", 1: "1 jedlo · 1 dotácia 2,40 €", 2: "2 jedlá · 2 dotácie 4,80 €"};
+// prahy pásiem z tabuľky TUKE (documentation.md kap. 2): n dotácií od daného dňového súčtu, 1 dotácia = 2,40 €
+const TIER_THRESHOLDS = [4.20, 8.40, 12.60, 16.80, 21.00, 25.20, 29.40, 33.60];
+const SUBSIDY = 2.40;
+const plural = (n, one, few, many) => n === 1 ? one : n < 5 ? few : many;
+const TIER_TITLES = ["Bez dotácie (rozpočet pod 4,20 €)", ...TIER_THRESHOLDS.map((_, i) => {
+  const n = i + 1;
+  return `${n} ${plural(n, "jedlo", "jedlá", "jedál")} · ${n} ${plural(n, "dotácia", "dotácie", "dotácií")} ${eur(n * SUBSIDY)}`;
+})];
 const SIDE_DECIDED_BY = {rule: "pravidlo (AI súhlasí)", ai: "rozhodla AI", "ai-fix": "AI opravila pravidlo",
   default: "nikto nevedel, radšej s prílohou"};
 
@@ -17,10 +24,18 @@ export function initRecommend() {
     const craving = $("#craving");
     craving.value = (craving.value.trim() ? craving.value.trim() + ", " : "") + e.target.textContent;
   });
-  $("#tier").addEventListener("click", e => { if (e.target.dataset.v) state.tier = selectSegment($("#tier"), e.target); });
+  $("#tier").insertAdjacentHTML("beforeend", TIER_THRESHOLDS.map((t, i) =>
+    `<option value="${i + 1}">${eur(t)} → −${eur((i + 1) * SUBSIDY)} (${i + 1}× dotácia)</option>`).join(""));
+  $("#tier").value = state.tier;
+  $("#tier").addEventListener("change", e => { state.tier = e.target.value; });
   $("#craving").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) recommend(); });
   $("#go").addEventListener("click", recommend);
-  $("#canteen").addEventListener("change", e => store.set("canteen", e.target.value));
+  $("#canteen").addEventListener("change", () => {
+    // výber si pamätáme aj pre jedálne, ktoré dnes nevaria (zajtra sa zase ukážu zaškrtnuté)
+    const shown = [...$("#canteen").querySelectorAll("input")];
+    const hidden = store.get("canteens", []).filter(name => !shown.some(i => i.value === name));
+    store.set("canteens", [...hidden, ...selectedCanteens()]);
+  });
   $("#result").addEventListener("click", e => {
     const button = e.target.closest(".tocart");
     if (!button) return;
@@ -30,13 +45,15 @@ export function initRecommend() {
   clearResult();
 }
 
-/** Ponuka jedální pre nový deň (zachová výber, ak jedáleň v ten deň varí). */
+/** Zaškrtávacia ponuka jedální pre nový deň (zachová výber, ak jedáleň v ten deň varí). */
 export function fillCanteenSelect() {
-  const selected = $("#canteen").value;
-  $("#canteen").innerHTML = `<option value="">Všetky otvorené</option>` + state.menu.canteens
-    .filter(c => c.items.length).map(c => `<option>${esc(c.name)}</option>`).join("");
-  $("#canteen").value = store.get("canteen", selected);
+  const saved = new Set(store.get("canteens", []));
+  $("#canteen").innerHTML = state.menu.canteens.filter(c => c.items.length).map(c =>
+    `<label><input type="checkbox" value="${esc(c.name)}"${saved.has(c.name) ? " checked" : ""}> ${esc(c.name)}</label>`).join("");
 }
+
+/** Zaškrtnuté jedálne; prázdne pole = všetky otvorené. */
+const selectedCanteens = () => [...$("#canteen").querySelectorAll("input:checked")].map(i => i.value);
 
 export function clearResult() {
   state.scores = {};
@@ -50,7 +67,7 @@ async function recommend() {
   button.innerHTML = spinner("AI vyberá…");
   $("#result").innerHTML = `<div class="empty">${spinner("Hodnotím jedlá podľa tvojej chuti a skladám kombinácie…")}</div>`;
   try {
-    const d = await api.recommend({date: state.date, canteen: $("#canteen").value || null, craving: $("#craving").value,
+    const d = await api.recommend({date: state.date, canteens: selectedCanteens(), craving: $("#craving").value,
                                    tier: state.tier, prefs: state.profile ? undefined : prefs()});
     state.scores = d.scores;
     state.picked = new Set((d.options[0]?.items || []).map(i => i.id));
@@ -72,7 +89,7 @@ function renderResult(d) {
     return;
   }
   // sekcie podľa stupňa dotácie; v každej 3 víťazi rôznych kritérií
-  const sections = [0, 1, 2].map(tier => {
+  const sections = TIER_TITLES.map((_, tier) => {
     const cards = d.options.map((o, i) => [o, i]).filter(([o]) => o.tier === tier);
     return cards.length ? `<h3 class="tier-h">${TIER_TITLES[tier]}</h3><div class="opts">${cards.map(([o, i]) => optionCard(o, i)).join("")}</div>` : "";
   }).join("");

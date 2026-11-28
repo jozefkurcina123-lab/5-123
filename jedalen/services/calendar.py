@@ -238,7 +238,7 @@ class CalendarService:
 
     def _suggestion(self, user: User, day: str, app_url: str) -> LunchEvent | None:
         try:
-            result = self.recommender.recommend(user, RecommendInput(day, None, "", "auto"))
+            result = self.recommender.recommend(user, RecommendInput(day, [], "", "auto"))
         except NoMenu:
             return None  # v ten deň sa nevarí
         options = result["options"]

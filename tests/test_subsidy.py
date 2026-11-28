@@ -2,7 +2,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from jedalen.subsidy import monthly_limit, subsidy_band, workdays
+from jedalen.subsidy import TIERS, monthly_limit, subsidy_band, workdays
 
 
 @pytest.mark.parametrize("total, count", [
@@ -33,3 +33,9 @@ def test_workdays_and_monthly_limit():
     days = workdays(2026, 11)
     assert days[0] == "2026-11-02" and days[-1] == "2026-11-30"
     assert monthly_limit("2026-11") == len(days) * 2 == 42
+
+
+def test_tiers_cover_all_bands_from_table():
+    assert [t.threshold for t in TIERS] == [D(x) for x in
+                                            ("4.20", "8.40", "12.60", "16.80", "21.00", "25.20", "29.40", "33.60")]
+    assert [t.value for t in TIERS] == [D("2.40") * n for n in range(1, 9)]

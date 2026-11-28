@@ -21,6 +21,8 @@ OVERSHOOT_PENALTY = 2.5     # úžitok za každé euro nad prahom
 PAIR_WEIGHT = 0.8           # klasické dvojice jedlo+príloha majú prednosť
 DUPLICATE_PENALTY = 1.5     # dve rovnaké polievky/prílohy sú zvláštne
 EXTRA_ITEM_PENALTY = 2.0    # "všetko v jednom jedle"
+MAX_NODES = 150_000         # strop prehľadávania pre 3-8 jedál (3-8 dotácií), inak by DFS explodovalo;
+EXACT_MEALS = 2             # 1-2 jedlá sa prehľadávajú úplne (presný výsledok ako doteraz)
 
 Chosen = list[tuple[dict, int]]  # [(položka, počet kusov)]
 
@@ -64,11 +66,16 @@ class ComboSearch:
             self._limit = min(self._limit, cents(self.prefs.max_budget))
         self._max_items = 4 + 2 * meals
         self._results: list[Combo] = []
+        self._nodes = 0
+        self._node_limit = None if meals <= EXACT_MEALS else MAX_NODES
         self._search(0, [], 0, 0)
         return _unique_top(self._results, top_n)
 
     # --- prehľadávanie do hĺbky s orezaním podľa ceny a počtu položiek
     def _search(self, i: int, chosen: Chosen, total: int, count: int) -> None:
+        self._nodes += 1
+        if self._node_limit is not None and self._nodes > self._node_limit:
+            return  # najlepšie doteraz nájdené kombinácie
         if total >= self._target:
             self._evaluate(chosen, total)  # pokračujeme ďalej, väčšia kombinácia môže sedieť lepšie
         if i == len(self.candidates) or count >= self._max_items:
