@@ -7,17 +7,24 @@ Guidance for Claude Code when working in this repository.
 **DoTacka — TUKE Meal & Subsidy Optimizer** (Hackathon Challenge 5: *Make It Disappear*).
 An assistant for TUKE students that loads the daily canteen menu (jedalen.tuke.sk), annotates dishes with AI (vegetarian, type, protein, kcal, allergens), and deterministically finds the meal combination that crosses the daily subsidy threshold at the lowest out-of-pocket cost.
 
-The full specification (Slovak) is in `TUKE_Jedalen_AI_Asistent.md` (source: `TUKE_Jedalen_AI_Asistent_v2-1.docx`). **Treat it as the source of truth** — read the relevant chapter before implementing a feature. UI texts are in Slovak.
+The full specification (Slovak) is in `documentation.md` (source: `TUKE_Jedalen_AI_Asistent_v2-1.docx`). **Treat it as the source of truth** — read the relevant chapter before implementing a feature. UI texts are in Slovak.
 
-Status: specification only, no code yet.
+Status: working app (FastAPI backend + vanilla JS frontend + PostgreSQL), runnable with `docker compose up -d --build`. How to run, ports and stack: `README.md`. Current DB schema: `database/README.md`.
 
-## Tech stack (spec ch. 4)
+## Tech stack (actual; the spec's ch. 4 suggested Streamlit + SQLite)
 
-- **Python + Streamlit** (`streamlit run app.py`) — UI and logic in one project (preferred for the hackathon).
-- **BeautifulSoup4** for scraping the public menu.
-- **AI layer:** a single batch API call with Structured Outputs (strict JSON schema).
-- **Storage:** `menu_cache.json` (last menu + timestamp) and **SQLite** (profiles, preferences, purchase history, seed data for the report).
-- Alternative only if requested: FastAPI + Next.js/React + Tailwind.
+- **Backend:** Python + FastAPI (`jedalen/`), entry point `app.py`, deps in `pyproject.toml` (managed by `uv`).
+- **Frontend:** plain HTML/CSS/JS ES modules in `static/`, served by the same server (port 8000).
+- **Scraping:** httpx + BeautifulSoup4.
+- **AI layer:** batch LLM calls with Structured Outputs (strict JSON schema), OpenAI-compatible API.
+- **Storage:** JSON caches in `data/` (menu, AI annotations) + **PostgreSQL 17** (`database/`, psycopg 3).
+- **Run:** Docker Compose — `db` (Postgres, host port 5442, localhost only) + `app` (port 8000).
+
+## Repo layout / ownership
+
+- `database/` — all SQL lives here only: `schema.sql`, `connection.py`, `repositories/`, `seed.py`. The rest of the app imports `from database import ...`. Changing the schema: edit `schema.sql`, bump `SCHEMA_VERSION` in `database/connection.py`, update `database/README.md` and `tests/test_database.py`.
+- `jedalen/` — backend (menu, ai, planner, services, api). `static/` — frontend.
+- Tests: `docker compose up -d db && uv run --with pytest pytest` (DB tests use the `dotacka_test` database and skip if Postgres is down).
 
 ## Non-negotiable rules
 
@@ -44,15 +51,15 @@ Status: specification only, no code yet.
 
 ## Architecture (spec ch. 5–6)
 
-Pipeline: scrape → save `menu_cache.json` → batch AI enrichment (`is_vegetarian`, `type`, `protein_g`, `kcal`, `allergens[]`, `is_subsidy_eligible`, `confidence`) → cache annotations → profile filters (hard: diet, allergens, excluded types, budget; soft: kcal, protein) → optimizer → draft + explain log → user confirms → write to SQLite.
+Pipeline: scrape → save `menu_cache.json` → batch AI enrichment (`is_vegetarian`, `type`, `protein_g`, `kcal`, `allergens[]`, `is_subsidy_eligible`, `confidence`) → cache annotations → profile filters (hard: diet, allergens, excluded types, budget; soft: kcal, protein) → optimizer → draft + explain log → user confirms → write to PostgreSQL.
 
 Optimizer: menu has ≤ ~15 items, so **exhaustively enumerate combinations of 1–3 items** (exact, instant). Score = w1·effective price + w2·protein + w3·|kcal − target| + w4·item count (if "one meal"). Prefer "just above threshold" combos. Return **top 3** (lowest cost / most protein / closest to budget), each with a "Prečo tento výber?" explanation incl. rejected alternatives and the amount missing to the next band.
 
-Keep deterministic logic (subsidy, optimizer) in pure, UI-independent modules so it can be unit-tested; Streamlit code only calls into them.
+Keep deterministic logic (subsidy, optimizer) in pure, UI-independent modules so it can be unit-tested; API routes only call into services.
 
 ## Data model (spec ch. 10)
 
-SQLite tables: `user`, `preferences`, `dish`, `menu_snapshot`, `basket`, `ledger` — columns as listed in the spec.
+PostgreSQL tables: `"user"` (quoted — reserved word), `preferences`, `dish`, `menu_snapshot`, `basket`, `ledger` (+ `schema_meta`) — spec columns plus documented extensions; money always as `*_cents INTEGER`. Full description: `database/README.md`.
 
 ## Priorities (spec ch. 14)
 
