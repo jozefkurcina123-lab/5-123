@@ -12,11 +12,27 @@ const OUTLETS = ["Bufet TUKE (Letná 9)", "Coffee TUKE (Technicom)", "Libresso, 
 
 // --- stav košíka (uložený v prehliadači pre každého používateľa a deň zvlášť)
 
-const cartKey = () => `cart:${state.profile?.id || "guest"}:${state.date}`;
+const cartKey = (uid = state.profile?.id) => `cart:${uid || "guest"}:${state.date}`;
 
 export function loadCartForDay() {
   if (!state.date) { state.cart = new Map(); return; }
   state.cart = new Map(store.get(cartKey(), []));
+}
+
+/** Prenesie hosťovský košík po prihlásení/registrácii do košíka prihláseného používateľa. */
+export function migrateGuestCart(uid) {
+  if (!uid) return;
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith("dotacka:cart:guest:")) continue;
+    const date = key.slice("dotacka:cart:guest:".length);
+    const guestItems = store.get(`cart:guest:${date}`, []);
+    if (guestItems.length) {
+      const merged = new Map(store.get(`cart:${uid}:${date}`, []));
+      for (const [id, qty] of guestItems) merged.set(id, Math.min(MAX_QTY, (merged.get(id) || 0) + qty));
+      store.set(`cart:${uid}:${date}`, [...merged]);
+    }
+    localStorage.removeItem(key);
+  }
 }
 
 function changed() {
