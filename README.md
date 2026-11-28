@@ -10,6 +10,7 @@ values, helping students build optimal meals in just two clicks while maximizing
 
 AI asistent pre jedálne TUKE: z denného lístka poskladá jedlo tak, aby študent naplno využil dotáciu
 (4,20 € → 2,40 €, 8,40 € → 4,80 €, ...). Špecifikácia: [`documentation.md`](documentation.md).
+Ranná príprava lístka, kalendár obedov, verejná adresa a ďalší plán: [`docs/automatizacia-a-nasadenie.md`](docs/automatizacia-a-nasadenie.md).
 
 ## Rýchly štart (Docker — odporúčané)
 
