@@ -26,10 +26,20 @@ export async function loadMenu(date) {
   if (!date) state.homeDate = state.date;
   state.annotations = {};
   $("#days").innerHTML = state.menu.days.map(d =>
-    `<button data-d="${d.date}" class="${d.date === state.date ? "on" : ""}">${esc(d.label)}</button>`).join("");
+    `<button data-d="${d.date}" class="${d.date === state.date ? "on" : ""}" title="${esc(d.label)}">${shortDay(d.date)}</button>`).join("");
   renderDataStatus();
   emit(EVENTS.MENU_LOADED);
   loadAnnotations(state.date);
+}
+
+/** "2026-12-02" -> "Dnes" / "Zajtra" / "St 2. 12." (celý názov dňa je v title). */
+function shortDay(iso) {
+  const day = new Date(iso + "T12:00:00");
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const diff = Math.round((day - today) / 86400000);
+  if (diff === 0) return "Dnes";
+  if (diff === 1) return "Zajtra";
+  return `${["Ne", "Po", "Ut", "St", "Št", "Pi", "So"][day.getDay()]} ${day.getDate()}. ${day.getMonth() + 1}.`;
 }
 
 function showBanner(html) {
@@ -45,7 +55,7 @@ function renderDataStatus() {
     + (isToday ? "" : " " + scraped.toLocaleDateString("sk-SK", {day: "numeric", month: "numeric"}));
   const live = state.menu.source === "live";
   $("#dataStatus").innerHTML = `<span class="live-dot ${live ? "" : "cache"}"></span>`
-    + (live ? `Live z jedalen.tuke.sk · stiahnuté ${when}` : `Uložená kópia z ${when}`);
+    + (live ? `<span title="Ceny priamo z jedalen.tuke.sk (merané)">Aktuálne ceny · ${when}</span>` : `Uložená kópia z ${when}`);
   showBanner(live ? "" : `<b>Live načítanie zlyhalo</b> - používam uložené dáta z ${when}. Ceny a ponuka nemusia byť aktuálne.`);
 }
 
@@ -57,8 +67,8 @@ async function loadAnnotations(date) {
     if (date !== state.date) return;  // medzitým prepnutý deň
     state.annotations = d.items;
     const unknown = Object.values(d.items).filter(a => a.status === "unknown").length;
-    $("#annStatus").textContent = "Bielkoviny a kcal sú odhad AI"
-      + (unknown ? ` · ${unknown} položiek s neznámymi makrami` : "");
+    $("#annStatus").textContent = "kcal a bielkoviny: odhad AI"
+      + (unknown ? ` · ${unknown} bez odhadu` : "");
     renderMenu();
   } catch (e) {
     if (date === state.date) $("#annStatus").innerHTML = `<span class="err">AI anotácia zlyhala: ${esc(e.message)}</span>`;
@@ -102,17 +112,31 @@ function menuRow(item) {
   const allergens = item.allergens.length
     ? `<span class="al" title="${esc(item.allergens.map(a => a.name).join(", "))}">${item.allergens.map(a => a.code).join(", ")}</span>` : "";
   const inCart = state.cart.has(item.id);
-  const classes = [excluded && "no", state.picked.has(item.id) && "pick", inCart && "incart"].filter(Boolean).join(" ");
-  return `<div class="row ${classes}" data-add="${item.id}" title="${inCart ? "Odobrať z košíka" : "Pridať do košíka"}">
+  const mismatch = !excluded && profileMismatch(item, state.annotations[item.id]);
+  const classes = [excluded && "no", mismatch && "off", state.picked.has(item.id) && "pick", inCart && "incart"].filter(Boolean).join(" ");
+  const title = mismatch ? `Nesedí s tvojím profilom (${mismatch}) - aj tak ho môžeš pridať` : inCart ? "Odobrať z košíka" : "Pridať do košíka";
+  return `<div class="row ${classes}" data-add="${item.id}" title="${esc(title)}">
     <span><span class="check">${inCart ? "✓" : ""}</span>${esc(item.name)}${allergens}${aiLine(state.annotations[item.id])}</span>
     <span class="price">${eur(item.price)}</span></div>`;
+}
+
+/** Prečo jedlo nesedí s profilom (diéta, vynechané typy) - len stlmíme, nevylučujeme. "" = sedí. */
+function profileMismatch(item, a) {
+  const p = prefs();
+  if (a && a.status !== "unknown") {
+    if (p.diet === "vegan" && a.is_vegan === false) return "vegán";
+    if (p.diet === "vegetarian" && a.is_vegetarian === false) return "vegetarián";
+  }
+  const skipped = {"polievky": "soup", "dezerty": "dessert", "šaláty": "salad", "nápoje": "drink"};
+  const skip = (p.skip_types || []).find(t => skipped[t] === item.role);
+  return skip ? `bez: ${skip}` : "";
 }
 
 /** Riadok s odhadom AI pod jedlom: diéta, bielkoviny, kcal a kto rozhodol o prílohe. */
 function aiLine(a) {
   if (!a) return "";
   if (a.status === "unknown") return `<span class="ai unk" title="AI nevrátila platný odhad">neznáme makrá</span>`;
-  const diet = a.is_vegan ? `<b class="veg">vegán</b>` : a.is_vegetarian ? `<b class="veg">vegetariánske</b>` : "";
+  const diet = a.is_vegan ? `<b class="veg">vegán</b>` : a.is_vegetarian ? `<b class="veg">vege</b>` : "";
   const eligibility = a.is_subsidy_eligible === false ? `<b class="noelig">bez dotácie</b>` : "";
   const side = a.role === "main" && a.side_src.startsWith("ai")
     ? ` · <span title="${esc(a.side_reason || "")}">${a.needs_side ? "s prílohou" : "bez prílohy"} (${a.side_src === "ai-fix" ? "AI opravila pravidlo" : "AI"})</span>` : "";

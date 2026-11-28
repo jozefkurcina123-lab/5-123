@@ -139,6 +139,22 @@ Na telefóne (šírka do 880 px) vyzerá appka ako natívna aplikácia; **deskto
 | Kód | `static/js/views/mobile.js` (lišta a vysúvací košík), mobilný blok na konci `static/css/app.css` |
 | Smerovanie | `static/js/main.js` nastavuje `body[data-page]`, CSS podľa toho ukazuje panely |
 
+### Jednoduchý vzhľad (desktop aj mobil)
+
+Cieľ: appka robí veľa, ale na očiach je len to, čo študent potrebuje každý deň. **Žiadna funkcia nezmizla.**
+
+| Pred | Po |
+|---|---|
+| Preferencie (14 alergénov, diéta, …) a kalendár stále v ľavom stĺpci | iba v **Profile**; na hlavnej obrazovke jeden riadok „Tvoj profil: Vegetarián · max 6 € · bez polievok · Upraviť“ |
+| 7 čipov, výber jedálne a stupeň dotácie naraz | 4 čipy + veľké tlačidlo; jedáleň a stupeň pod „+ Viac možností“ |
+| „Pondelok 30.11.2026“ | „Dnes“ / „Zajtra“ / „St 2. 12.“ (celý názov v tooltipe) |
+| stav dát na dvoch riadkoch | jeden tichý riadok „● Aktuálne ceny · 18:59 · kcal a bielkoviny: odhad AI“ |
+| všetky jedlá rovnako výrazné | jedlá mimo profilu (mäso pre vegetariána, vynechané polievky) **stlmené** — stále sa dajú pridať |
+| prázdny deň: „Nákupy 30. 11. (zatiaľ nič)“ | len odkaz „+ Pridať nákup mimo lístka“ |
+
+Kód: `static/js/views/summary.js` (súhrn profilu), `static/js/views/menu.js` (dni, stav, stlmenie),
+`static/index.html` (AI formulár), blok „jednoduchý vzhľad“ na konci `static/css/app.css`.
+
 ---
 
 ## 6. Doplnené medzery zo zadania
@@ -205,6 +221,7 @@ Zoradené podľa prínosu pre demo; pri každom je, koho oblasť sa to týka.
 - Prejsť demo scenár z kap. 12 krok po kroku na mobile aj desktope a opraviť, čo drhne — presne to uvidí porota.
 - Prvé otvorenie dňa: ukázať ceny hneď a makrá doplniť, keď dobehne AI (dnes len spinner).
 - Zjednotiť prázdne stavy a chybové hlášky.
+- Desktop: okienka jedální sú teraz nižšie (ľavý stĺpec je kratší) — zvážiť vyšší lístok alebo 2 stĺpce.
 
 ### Známe drobnosti
 

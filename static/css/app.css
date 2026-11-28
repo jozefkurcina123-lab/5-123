@@ -390,3 +390,39 @@ details.why .muted { color: var(--muted); }
 
 /* ---------- non-ideal D: položka bez ceny ---------- */
 .canteen .unpriced { margin: 0 12px 10px; font-size: 12px; }
+
+/* ---------- jednoduchý vzhľad: na očiach len to, čo treba každý deň ---------- */
+/* preferencie a kalendár sa nastavujú raz -> iba v Profile (aj na počítači); inde ich zastúpi súhrn */
+body:not([data-page="profile"]) #prefsPanel, body:not([data-page="profile"]) #calendarPanel { display: none; }
+body[data-page="profile"] #cartPanel, body[data-page="profile"] #askPanel { display: none; }
+body[data-page="report"] #askPanel { display: none; }
+
+.ask-h { margin-top: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+#askPanel textarea { min-height: 0; }
+#askPanel .go { margin-top: 12px; }
+details.more { margin-top: 10px; font-size: 13px; }
+details.more summary { cursor: pointer; color: var(--muted); font-weight: 500; list-style: none; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::before { content: "+ "; }
+details.more[open] summary::before { content: "− "; }
+details.more label:first-of-type { margin-top: 8px; }
+.prefs-summary { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-decoration: none; }
+.prefs-summary b { color: var(--ink); font-weight: 600; }
+.prefs-summary .edit { margin-left: auto; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.prefs-summary:hover .edit { text-decoration: underline; }
+
+/* dni a stav dát: jeden tichý riadok */
+.days button { padding: 6px 12px; }
+.status { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.status .hint { font-size: 12px; }
+
+/* lístok: jedlá mimo profilu stlmené (dajú sa pridať), AI údaje tichšie */
+.canteen .row.off { opacity: .42; }
+.canteen .row.off:hover { opacity: .8; }
+.ai { opacity: .85; }
+.ai b { font-weight: 600; margin-right: 5px; }
+/* dni patria k lístku a návrhom, nie k profilu a reportu */
+body[data-page="profile"] .daybar, body[data-page="report"] .daybar { display: none; }
+/* prázdny deň bez nákupov: len odkaz „+ Pridať nákup mimo lístka“, bez nadpisu „(zatiaľ nič)“ */
+.today:not(:has(ul)) h3 { display: none; }

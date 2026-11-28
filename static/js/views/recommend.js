@@ -5,8 +5,7 @@ import {EVENTS, emit, prefs, state} from "../state.js";
 import {$, decimalComma, esc, eur, selectSegment, spinner, store} from "../util.js";
 import {fillCart} from "./cart.js";
 
-const CHIPS = ["niečo ľahké", "poriadne sa najesť", "kuracie", "bezmäsité", "polievka navyše", "sladké na koniec",
-  "obed aj večera na doma"];
+const CHIPS = ["niečo ľahké", "poriadne sa najesť", "kuracie", "sladké na koniec"];  // diéta je v profile
 const TIER_TITLES = {0: "Bez dotácie (rozpočet pod 4,20 €)", 1: "1 jedlo · 1 dotácia 2,40 €", 2: "2 jedlá · 2 dotácie 4,80 €"};
 const SIDE_DECIDED_BY = {rule: "pravidlo (AI súhlasí)", ai: "rozhodla AI", "ai-fix": "AI opravila pravidlo",
   default: "nikto nevedel, radšej s prílohou"};

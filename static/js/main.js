@@ -9,6 +9,7 @@ import {initMobile} from "./views/mobile.js";
 import {initAuth, renderProfilePage} from "./views/profile.js";
 import {loadReport} from "./views/report.js";
 import {clearResult, fillCanteenSelect, initRecommend} from "./views/recommend.js";
+import {renderPrefsSummary} from "./views/summary.js";
 
 // --- záložky: #/ = jedálny lístok, #/odporucanie = AI odporúčanie, #/report = mesačný report, #/profil = môj profil
 // (na mobile má profil aj preferencie a kalendár - tie sú na počítači v ľavom stĺpci)
@@ -47,7 +48,7 @@ on(EVENTS.MENU_LOADED, () => {
   updateCart();
 });
 on(EVENTS.CART_CHANGED, () => { renderMenu(); updateCart(); });
-on(EVENTS.PREFS_CHANGED, () => { renderMenu(); updateCart(); });
+on(EVENTS.PREFS_CHANGED, () => { renderMenu(); updateCart(); renderPrefsSummary(); });
 on(EVENTS.PROFILE_SELECTED, () => {
   loadCartForDay();
   clearResult();
@@ -60,6 +61,7 @@ on(EVENTS.PROFILE_SELECTED, () => {
   if (currentPage() === "report") loadReport();
   if (currentPage() === "profile") renderProfilePage();
   renderCalendar();
+  renderPrefsSummary();
 });
 on(EVENTS.PURCHASES_CHANGED, () => { updateCart(); clearResult(); });  // odporúčanie treba prepočítať
 on(EVENTS.RECOMMENDED, renderMenu);  // prečiarknuté vylúčené a zvýraznený najlepší návrh

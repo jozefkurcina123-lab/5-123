@@ -81,21 +81,24 @@
   <aside>
     <div class="panel" id="cartPanel"></div>
     <div class="panel" id="askPanel">
-      <label for="craving" style="margin-top:0">Na čo máš dnes chuť?</label>
-      <textarea id="craving" placeholder="napr. niečo ľahké s kuracím, alebo poriadne sa najesť"></textarea>
+      <label for="craving" class="ask-h">Na čo máš dnes chuť?</label>
+      <textarea id="craving" rows="2" placeholder="napr. niečo ľahké, alebo poriadne sa najesť"></textarea>
       <div class="chips" id="chips"></div>
-
-      <label for="canteen">Jedáleň</label>
-      <select id="canteen"><option value="">Všetky otvorené</option></select>
-
-      <label>Stupeň dotácie</label>
-      <div class="seg" id="tier">
-        <button data-v="auto" class="on">Porovnať</button>
-        <button data-v="1">4,20 € → -2,40</button>
-        <button data-v="2">8,40 € → -4,80</button>
-      </div>
-
       <button class="go" id="go">Vyskladaj mi jedlo</button>
+
+      <!-- zriedka menené voľby: skryté, nech formulár ostane jednoduchý -->
+      <details class="more">
+        <summary>Viac možností</summary>
+        <label for="canteen">Jedáleň</label>
+        <select id="canteen"><option value="">Všetky otvorené</option></select>
+        <label>Stupeň dotácie</label>
+        <div class="seg" id="tier">
+          <button data-v="auto" class="on">Porovnať</button>
+          <button data-v="1">4,20 € → -2,40</button>
+          <button data-v="2">8,40 € → -4,80</button>
+        </div>
+      </details>
+      <a href="#/profil" class="prefs-summary" id="prefsSummary"></a>
     </div>
 
     <div class="panel" id="prefsPanel">
