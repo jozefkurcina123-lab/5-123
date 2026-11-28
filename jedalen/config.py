@@ -26,7 +26,7 @@ class Settings:
     prefetch_times: str    # kedy pripraviť lístok + AI na pozadí (pracovné dni), "off" = iba pri štarte
     data_dir: Path        # cache lístka a AI výsledkov (nie databáza)
     static_dir: Path
-    ai_rate_limit: int = 10  # max požiadaviek na /api/recommend za minútu na používateľa/IP (0 = vypnuté)
+    ai_rate_limit: int = 25  # max požiadaviek na /api/recommend za minútu na používateľa/IP (0 = vypnuté)
 
 
 def _load_dotenv(path: Path) -> None:
@@ -68,7 +68,7 @@ def load_settings(project_dir: Path = PROJECT_DIR) -> Settings:
         cookie_secure=_flag("COOKIE_SECURE", False),
         demo_mode=_flag("DEMO_MODE", True),
         port=int(os.environ.get("PORT", 8000)),
-        ai_rate_limit=int(os.environ.get("AI_RATE_LIMIT_PER_MIN", 10)),
+        ai_rate_limit=int(os.environ.get("AI_RATE_LIMIT_PER_MIN", 25)),
         prefetch_times=os.environ.get("PREFETCH_TIMES", "06:30,10:00"),
         data_dir=project_dir / "data",
         static_dir=project_dir / "static",
