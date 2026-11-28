@@ -8,6 +8,8 @@ import {toggleInCart} from "./cart.js";
 export function initMenu() {
   $("#days").addEventListener("click", e => { if (e.target.dataset.d) loadMenu(e.target.dataset.d); });
   $("#menu").addEventListener("click", e => {
+    const head = e.target.closest("[data-toggle]");
+    if (head) return toggleCanteen(head.closest(".canteen"), head.dataset.toggle);
     const row = e.target.closest("[data-add]");
     if (row) toggleInCart(row.dataset.add);
   });
@@ -76,13 +78,32 @@ async function loadAnnotations(date) {
   }
 }
 
-export function renderMenu() {
-  if (!state.menu) return;
-  const canteens = state.menu.canteens.filter(c => c.items.length);
-  $("#menu").innerHTML = canteens.map(canteenBox).join("") || `<div class="empty">V tento deň nie je žiadna ponuka.</div>`;
+// Na mobile (CSS ≤ 880px) sú obľúbené jedálne z profilu prvé a rozbalené, ostatné zbalené.
+// Ručné rozbalenie/zbalenie si pamätáme, kým stránka beží (renderMenu sa volá po každej zmene košíka).
+const toggled = new Map();  // názov jedálne -> zbalená?
+
+function isCollapsed(name, preferred) {
+  if (toggled.has(name)) return toggled.get(name);
+  return preferred.length > 0 && !preferred.includes(name);  // bez obľúbených je všetko rozbalené
 }
 
-function canteenBox(canteen) {
+function toggleCanteen(box, name) {
+  const collapsed = !box.classList.contains("collapsed");
+  toggled.set(name, collapsed);
+  box.classList.toggle("collapsed", collapsed);
+  box.querySelector("[data-toggle]").setAttribute("aria-expanded", String(!collapsed));
+}
+
+export function renderMenu() {
+  if (!state.menu) return;
+  const preferred = prefs().preferred_canteens || [];
+  const rank = c => preferred.includes(c.name) ? 0 : 1;
+  const canteens = state.menu.canteens.filter(c => c.items.length).sort((a, b) => rank(a) - rank(b));  // stabilné
+  $("#menu").innerHTML = canteens.map(c => canteenBox(c, preferred.includes(c.name), isCollapsed(c.name, preferred))).join("")
+    || `<div class="empty">V tento deň nie je žiadna ponuka.</div>`;
+}
+
+function canteenBox(canteen, favourite = false, collapsed = false) {
   const groups = [];
   for (const item of canteen.items) {
     if (item.role === "packaging") continue;
@@ -90,8 +111,12 @@ function canteenBox(canteen) {
     groups.at(-1).items.push(item);
   }
   const body = groups.map(g => `<div class="group"><div class="cat">${esc(g.category)}</div>${g.items.map(menuRow).join("")}</div>`).join("");
-  return `<div class="canteen" style="--c:${esc(canteen.color || "#a4a4a4")}">
-    <div class="head">${esc(canteen.name)}</div>
+  const count = canteen.items.filter(it => it.role !== "packaging").length;
+  return `<div class="canteen${collapsed ? " collapsed" : ""}" style="--c:${esc(canteen.color || "#a4a4a4")}">
+    <div class="head" data-toggle="${esc(canteen.name)}" role="button" aria-expanded="${!collapsed}">
+      <span>${favourite ? `<span class="fav" title="Obľúbená jedáleň">★</span> ` : ""}${esc(canteen.name)}</span>
+      <span class="toggle-meta">${count} ${count === 1 ? "položka" : count < 5 ? "položky" : "položiek"} <span class="chev">▾</span></span>
+    </div>
     <div class="scroll"><div class="cols">${body}</div></div>
     ${unpricedNote(canteen)}
     ${timeline(canteen)}
