@@ -22,9 +22,10 @@ class CartRequest(BaseModel):
 
 class RecommendRequest(BaseModel):
     date: str | None = None
-    canteen: str | None = None  # None = všetky jedálne
+    canteens: list[str] = Field(default_factory=list, max_length=20)  # prázdne = všetky jedálne
+    canteen: str | None = None  # staršie API: jedna jedáleň (pridá sa k `canteens`)
     craving: str = Field("", max_length=500)
-    tier: str = "auto"          # "1" | "2" | "auto"
+    tier: str = "auto"          # "1".."8" (počet dotácií) | "auto" (porovnať 1 vs 2)
     prefs: Prefs | None = None  # voliteľné preferencie pre neprihláseného hosťa
 
 

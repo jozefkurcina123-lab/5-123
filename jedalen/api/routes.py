@@ -111,7 +111,8 @@ def build_router(c: Container) -> APIRouter:
             key = f"user:{user.id}" if user else f"ip:{ip}"
             if not ai_limiter.allow(key):
                 raise TooManyAttempts("Príliš veľa požiadaviek na AI odporúčanie. Skús to o minútu.")
-        return c.recommender.recommend(user, RecommendInput(req.date, req.canteen, req.craving, req.tier, req.prefs))
+        canteens = list(dict.fromkeys(req.canteens + ([req.canteen] if req.canteen else [])))
+        return c.recommender.recommend(user, RecommendInput(req.date, canteens, req.craving, req.tier, req.prefs))
 
     # --- košík a evidencia nákupov
     @api.post("/cart")

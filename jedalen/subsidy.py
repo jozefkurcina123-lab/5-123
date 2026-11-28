@@ -30,12 +30,12 @@ MIN_THRESHOLD = BANDS[0].lo
 
 
 class Tier(NamedTuple):
-    """Stupeň, ktorý ponúka optimalizátor: 1 alebo 2 dotácie za deň."""
+    """Stupeň, ktorý ponúka optimalizátor: 1 až 8 dotácií za deň (prah = spodok pásma z tabuľky)."""
     threshold: Decimal
     value: Decimal
 
 
-TIERS = [Tier(BANDS[0].lo, SUBSIDY_VALUE), Tier(BANDS[1].lo, SUBSIDY_VALUE * 2)]
+TIERS = [Tier(band.lo, SUBSIDY_VALUE * band.count) for band in BANDS]
 
 
 @dataclass(frozen=True)

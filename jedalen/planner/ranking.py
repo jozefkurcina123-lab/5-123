@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from ..menu.roles import is_sauce
 from ..money import dec, eur
 from ..profiles import Prefs
+from ..subsidy import TIERS
 
 LEAN_OVERSHOOT = 1.5  # "tesne nad prahom": bielkoviny nehľadáme v kombináciách nafúknutých položkami navyše
 
@@ -40,7 +41,7 @@ def _signature(option: dict) -> tuple:
 def pick_top3(options: list[dict], prefs: Prefs, has_prefs: bool) -> list[dict]:
     """Pre každý stupeň dotácie 3 navzájom rôzne návrhy s kritériom a zdôvodnením."""
     out = []
-    for tier in (0, 1, 2):
+    for tier in range(len(TIERS) + 1):  # 0 = bez dotácie, 1..8 = počet dotácií
         pool = [o for o in options if o["tier"] == tier]
         if prefs.one_meal_only:  # žiadne kritérium nesmie prebiť "všetko v jednom jedle"
             pool = [o for o in pool if all(is_sauce(i) for i in o["extras"])] or pool

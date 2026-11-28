@@ -44,13 +44,14 @@ class TierPlan:
 
 
 ONE_MEAL, TWO_MEALS, NO_SUBSIDY = TierPlan(0, 1), TierPlan(1, 2), TierPlan(None, 1)
-TIER_CHOICES = {"1": [ONE_MEAL], "2": [TWO_MEALS], "auto": [ONE_MEAL, TWO_MEALS]}
+# "1".."8" = konkrétny počet dotácií (1 jedlo na 1 dotáciu), "auto" = porovnať 1 vs 2
+TIER_CHOICES = {str(i + 1): [TierPlan(i, i + 1)] for i in range(len(TIERS))} | {"auto": [ONE_MEAL, TWO_MEALS]}
 
 
 @dataclass
 class Request:
     date: str | None
-    canteen: str | None
+    canteens: list[str]           # prázdne = všetky jedálne
     craving: str
     tier: str
     prefs: Prefs | None = None
@@ -100,7 +101,7 @@ class RecommendService:
     # --- príprava
     def _context(self, req: Request, uid: int | None, prefs: Prefs) -> Context:
         menu = self.menus.get(req.date)
-        canteens = [c for c in menu["canteens"] if c["items"] and (not req.canteen or c["name"] == req.canteen)]
+        canteens = [c for c in menu["canteens"] if c["items"] and (not req.canteens or c["name"] in req.canteens)]
         if not canteens:
             raise NoMenu("Pre tento deň/jedáleň nie je žiadna ponuka.")
         self.annotator.enrich([it for c in canteens for it in c["items"]])
@@ -131,13 +132,19 @@ class RecommendService:
             return [NO_SUBSIDY]
         affordable = [p for p in plans if TIERS[p.tier_index].threshold <= budget]
         if len(affordable) < len(plans):
-            ctx.notices.append(f"Rozpočet {eur(budget)} nestačí na 2 dotácie ({eur(TIERS[1].threshold)}), ukazujem len 1.")
-        return affordable or [ONE_MEAL]
+            missing = max(p.tier_index for p in plans if p not in affordable)
+            if not affordable:  # zvolený vysoký stupeň: ukáž najvyšší, na ktorý rozpočet stačí
+                best = max(i for i, t in enumerate(TIERS) if t.threshold <= budget)
+                affordable = [TierPlan(best, best + 1)]
+            shown = max(p.tier_index for p in affordable) + 1
+            ctx.notices.append(f"Rozpočet {eur(budget)} nestačí na {missing + 1} {_subsidies(missing + 1)} "
+                               f"({eur(TIERS[missing].threshold)}), ukazujem {shown} {_subsidies(shown)}.")
+        return affordable
 
     @staticmethod
     def _canteen_eligible(canteen: dict, req: Request, plans: list[TierPlan]) -> bool:
         """Kaviarne bez hlavných jedál iba ak si ich používateľ vybral alebo ide o návrh bez dotácie."""
-        return bool(req.canteen) or plans == [NO_SUBSIDY] or any(it["role"] == Role.MAIN for it in canteen["items"])
+        return bool(req.canteens) or plans == [NO_SUBSIDY] or any(it["role"] == Role.MAIN for it in canteen["items"])
 
     # --- návrhy
     def _options(self, canteen: dict, plan: TierPlan, ctx: Context) -> list[dict]:
@@ -172,6 +179,11 @@ class RecommendService:
     def _public_scores(ctx: Context) -> dict:
         food = [it for c in ctx.canteens for it in c["items"] if it["role"] != Role.PACKAGING]
         return {it["id"]: _score_view(it, ctx.scores) for it in food}
+
+
+def _subsidies(n: int) -> str:
+    """Slovenské skloňovanie: 1 dotáciu, 2-4 dotácie, 5+ dotácií."""
+    return "dotáciu" if n == 1 else "dotácie" if n < 5 else "dotácií"
 
 
 def _best_match(options: list[dict]) -> dict | None:
