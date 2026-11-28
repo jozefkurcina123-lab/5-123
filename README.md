@@ -133,6 +133,14 @@ na ktoré je zverejnený lístok. Je to iba návrh (Draft): do evidencie sa nič
 
 ## Posledné zmeny
 
+- **Stav otváracích hodín v časovej osi** ([menu.js](static/js/views/menu.js), [app.css](static/css/app.css)):
+  pod jedálňou je jeden súvislý zaoblený pruh (20 px) — čas otvorenia vľavo, čas zatvorenia vpravo.
+  Keď je jedáleň otvorená, farebná výplň pruhu ukazuje, koľko z otváracích hodín už ubehlo (10:00–14:00 je
+  o 12:00 z polovice); keď je zatvorená (pred otvorením, po zatvorení, alebo hodiny `00:00–00:00`),
+  celý pruh je sivý a **„Zatvorené“ je vycentrované priamo v ňom**. „Teraz“ sa počíta v pásme
+  `Europe/Bratislava` (`Intl.DateTimeFormat`), takže stav je správny aj keď má počítač/telefón iné pásmo;
+  pruhy sa obnovujú každých 30 s, netreba obnovovať stránku. Deň, ktorý nie je dnešný, ostáva bez tvrdenia
+  o stave (prázdny pruh).
 - **Oprava ručne zaevidovaného nákupu** (`PUT /api/ledger/{id}`): pri ručnom zázname (`source = manual`)
   v dnešných nákupoch pribudlo tlačidlo „✎“, ktoré predvyplní formulár (suma, prevádzka, poznámka,
   zelená cenovka) a po uložení záznam **upraví** — nevznikne druhý. API vráti prepočítaný denný súčet

@@ -13,6 +13,7 @@ export function initMenu() {
     const row = e.target.closest("[data-add]");
     if (row) toggleInCart(row.dataset.add);
   });
+  setInterval(() => { if (!document.hidden) refreshTimelines(); }, 30000);  // otvorí/zatvorí sa počas dňa
 }
 
 export async function loadMenu(date) {
@@ -171,20 +172,58 @@ function aiLine(a) {
     + `~${Math.round(a.kcal)} kcal · ${macros(a)}${side}${low ? " · nízka istota" : ""}</span>`;
 }
 
-/** Časová os otváracích hodín ako na pôvodnej stránke; pre dnešok ukazuje, koľko z doby už ubehlo. */
+const TZ = "Europe/Bratislava";
+
+/** Terajšia minúta dňa v Europe/Bratislava, nezávisle od časového pásma prehliadača. */
+function bratislavaNow() {
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: TZ, hourCycle: "h23", hour: "2-digit", minute: "2-digit",
+  }).formatToParts(new Date());
+  const v = type => parts.find(p => p.type === type)?.value || "0";
+  return Number(v("hour")) * 60 + Number(v("minute"));
+}
+
+const toMinutes = t => {
+  const [h, m] = String(t || "").split(":");
+  return (Number(h) || 0) * 60 + (Number(m) || 0);
+};
+
+/** Otvorené je v [open, close] ako na origináli; 00:00–00:00 = jedáleň v ten deň neotvára. */
+function openingState(open, close) {
+  const now = bratislavaNow();
+  if (!open || !close) return {mode: "unknown", progress: 0};  // chýbajúce hodiny - nič netvrdíme
+  const from = toMinutes(open), to = toMinutes(close);
+  if (to <= from) return {mode: "closed", progress: 0};  // 00:00-00:00: v ten deň zatvorené
+  if (now < from || now > to) return {mode: "closed", progress: 0};
+  return {mode: "open", progress: (now - from) / (to - from) * 100};
+}
+
+/** Časová os otváracích hodín: čas otvorenia vľavo, súvislý pruh, čas zatvorenia vpravo. */
 function timeline(canteen) {
-  const toMinutes = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
-  const open = toMinutes(canteen.open || "00:00"), close = toMinutes(canteen.close || "00:00");
-  const now = new Date();
-  const isToday = now.toLocaleDateString("sv-SE") === state.date;
-  const current = now.getHours() * 60 + now.getMinutes();
-  let progress = 0, closed = close <= open;
-  if (isToday && !closed) {
-    progress = Math.max(0, Math.min(100, (current - open) / (close - open) * 100));
-    closed = current < open || current >= close;
+  return `<div class="timeline" data-open="${esc(canteen.open || "")}" data-close="${esc(canteen.close || "")}">`
+    + `${timelineInner(canteen.open, canteen.close)}</div>`;
+}
+
+/** Otvorené = farebná výplň pruhu podľa uplynutého času, zatvorené = celý pruh sivý s textom „Zatvorené“. */
+function timelineInner(open, close) {
+  const s = openingState(open, close);
+  const bar = s.mode === "open"
+    ? `<span class="rail"><i style="width:${s.progress.toFixed(1)}%"></i></span>`
+    : s.mode === "closed"
+      ? `<span class="rail off"><b class="closed">Zatvorené</b></span>`
+      : `<span class="rail"></span>`;  // neznámy stav - prázdny pruh, bez tvrdenia o otvorení
+  return `<span>${esc(open || "—")}</span>${bar}<span>${esc(close || "—")}</span>`;
+}
+
+const drawnTimelines = new WeakMap();  // element osi -> naposledy vykreslené vnútro
+
+/** Stav otvorenia sa počas dňa mení - pruhy obnovujeme bez prekreslenia celého lístka. */
+function refreshTimelines() {
+  for (const el of document.querySelectorAll("#menu .timeline[data-open]")) {
+    const html = timelineInner(el.dataset.open, el.dataset.close);
+    if (drawnTimelines.get(el) !== html) {
+      el.innerHTML = html;
+      drawnTimelines.set(el, html);
+    }
   }
-  const middle = closed && (isToday || close <= open)
-    ? `<span class="track"></span><span class="closed">Zatvorené</span><span class="track"></span>`
-    : `<span class="track"><i style="width:${progress}%"></i></span>`;
-  return `<div class="timeline"><span>${canteen.open}</span>${middle}<span>${canteen.close}</span></div>`;
 }
