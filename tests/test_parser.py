@@ -30,3 +30,12 @@ def test_changed_structure_is_detected():
 def test_parse_price():
     assert parse_price("4,15 €") == 4.15
     assert parse_price("—") is None
+
+
+def test_menu_hash_ignores_volatile_popup_tokens():
+    """Web TUKE dáva do data-popup nový token pri každom načítaní; lístok sa tým nemení."""
+    from jedalen.menu.service import content_hash
+    page = lambda token, price="4,15": HTML.replace('class="row has_popup"', f'class="row has_popup" data-popup="{token}"') \
+        .replace("4,15", price)
+    assert content_hash(parse_menu(page("aaa"), None)) == content_hash(parse_menu(page("bbb"), None))
+    assert content_hash(parse_menu(page("aaa"), None)) != content_hash(parse_menu(page("aaa", "4,25"), None))

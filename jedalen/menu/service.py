@@ -88,13 +88,12 @@ class MenuService:
         url = f"{self.base_url}/jedalny-listok" + (f"/{date}" if date else "")
         r = httpx.get(url, timeout=8, follow_redirects=True)
         r.raise_for_status()
-        raw_hash = hashlib.sha256(r.content).hexdigest()
         try:
             menu = parse_menu(r.text, date)
         except StructureChanged as e:
-            e.raw_hash = raw_hash  # zapíše sa do menu_snapshot
+            e.raw_hash = hashlib.sha256(r.content).hexdigest()  # zapíše sa do menu_snapshot
             raise
-        return {**menu, "source": "live", "scraped_at": _now(), "raw_hash": raw_hash}
+        return {**menu, "source": "live", "scraped_at": _now(), "raw_hash": content_hash(menu)}
 
     def _fallback(self, date: str | None, error: Exception) -> dict:
         cached = self.file_cache.get(date or "latest")
@@ -128,3 +127,10 @@ class MenuService:
 
 def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def content_hash(menu: dict) -> str:
+    """Hash obsahu lístka (dni, jedálne, položky, ceny, časy), nie surového HTML: web TUKE pri každom
+    načítaní generuje nové tokeny v `data-popup`, takže hash HTML by bol vždy iný a appka by každú minútu
+    hlásila "ponuka sa zmenila" (zmazané odporúčanie, zbytočný zápis jedál do databázy)."""
+    return hashlib.sha256(json.dumps(menu, sort_keys=True, ensure_ascii=False).encode()).hexdigest()

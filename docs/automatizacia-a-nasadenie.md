@@ -160,6 +160,15 @@ python scripts/hassle_receipt.py https://….trycloudflare.com            # vere
 Posledné meranie: **8 454** kombinácií, ktoré by študent musel prepočítať, → **0**; čakanie na výpočet
 **0,08 s**; **2** kliky v appke. Stĺpec „Pred“ ostáva odhad zo špecifikácie a je tak označený.
 
+### Oprava: odporúčanie zmizlo každú minútu
+
+Obnova lístka (každú minútu) porovnávala `raw_hash` = SHA-256 celého HTML. Web TUKE ale pri každom načítaní
+generuje pri každom jedle nový token v `data-popup` (JWT s časom expirácie), takže hash bol zakaždým iný.
+Frontend to bral ako „Ponuka sa práve zmenila“: zmazal vyskladané odporúčanie a server zakaždým znova
+zapisoval jedlá do databázy. Teraz `content_hash()` v `jedalen/menu/service.py` hashuje **rozparsovaný**
+lístok (dni, jedálne, názvy, ceny, alergény, časy). Hash surového HTML ostáva iba pri zmenenej štruktúre
+stránky (`StructureChanged`) kvôli diagnostike. Test: `tests/test_parser.py::test_menu_hash_ignores_volatile_popup_tokens`.
+
 ---
 
 ## 7. Sledovanie kalórií a makier
