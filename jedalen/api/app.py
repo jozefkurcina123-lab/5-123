@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from database import DatabaseUnavailable
+from database import DatabaseUnavailable, SchemaMismatch
 
 from ..ai.client import LLMError
 from ..auth.service import (
@@ -26,7 +26,7 @@ from .routes import build_router
 ERROR_STATUS = {
     MenuUnavailable: 502, LLMError: 502, NoMenu: 404, EmptyCart: 400, PermissionError: 403,
     NotAuthenticated: 401, InvalidCredentials: 401, InvalidInput: 422, EmailAlreadyRegistered: 409,
-    TooManyAttempts: 429, DatabaseUnavailable: 503,
+    TooManyAttempts: 429, DatabaseUnavailable: 503, SchemaMismatch: 503,
 }
 
 

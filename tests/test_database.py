@@ -1,3 +1,4 @@
+import dataclasses
 import threading
 
 import httpx
@@ -132,6 +133,48 @@ def test_schema_version_mismatch_is_reported_not_dropped(pg_url):
     db.close()
     with pytest.raises(SchemaMismatch):
         Database(pg_url).connect().__enter__()
+
+
+def _create_old_schema(url: str, version: int | None) -> None:
+    """Tabuľky staršej schémy (v3: "user" bez email/password_hash), voliteľne bez schema_meta."""
+    with psycopg.connect(url, autocommit=True) as con:
+        con.execute('CREATE TABLE "user" (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name TEXT NOT NULL)')
+        if version is not None:
+            con.execute("CREATE TABLE schema_meta (version INTEGER NOT NULL)")
+            con.execute("INSERT INTO schema_meta VALUES (%s)", (version,))
+
+
+def _has_email_column(url: str) -> bool:
+    with psycopg.connect(url) as con:
+        return con.execute("SELECT 1 FROM information_schema.columns "
+                           "WHERE table_name = 'user' AND column_name = 'email'").fetchone() is not None
+
+
+@pytest.mark.parametrize("version", [SCHEMA_VERSION - 1, None], ids=["old-version", "no-schema-meta"])
+def test_old_schema_tables_raise_mismatch_before_touching_them(pg_url, version):
+    """Nová schema.sql sa nad starými tabuľkami nesmie spustiť (padla by na stĺpci email -> HTTP 500)."""
+    _create_old_schema(pg_url, version)
+    db = Database(pg_url, seeder=seed_demo_data)
+    with pytest.raises(SchemaMismatch, match="docker compose down -v"), db.connect():
+        pass
+    db.close()
+    assert not _has_email_column(pg_url)  # staré tabuľky ostali nedotknuté
+
+
+def test_schema_mismatch_returns_503_with_instructions(pg_url):
+    from fastapi.testclient import TestClient
+
+    from jedalen.api import create_app
+    from jedalen.config import load_settings
+    from jedalen.container import build_container
+
+    _create_old_schema(pg_url, SCHEMA_VERSION - 1)
+    settings = dataclasses.replace(load_settings(), database_url=pg_url)
+    with TestClient(create_app(build_container(settings))) as client:
+        r = client.post("/api/auth/register",
+                        json={"email": "x@example.com", "name": "X", "password": "dlhe-heslo-123"})
+    assert r.status_code == 503
+    assert "docker compose down -v" in r.json()["detail"]
 
 
 def test_database_down_raises_unavailable():
