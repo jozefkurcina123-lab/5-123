@@ -78,14 +78,25 @@ class Database:
 
     def _initialize(self, con: psycopg.Connection) -> None:
         con.execute("SELECT pg_advisory_xact_lock(%s)", (INIT_LOCK_ID,))
+        # verziu overíme PRED spustením schema.sql: nová schéma nad starými tabuľkami by padla
+        # na chýbajúcom stĺpci (napr. index na "user".email) a namiesto jasnej správy by bola HTTP 500
+        found = self._stored_version(con)
+        if found is not None and found != SCHEMA_VERSION:
+            raise SchemaMismatch(
+                f"Databáza má schému v{found or '?'}, aplikácia potrebuje v{SCHEMA_VERSION}. "
+                "Ak sú v nej iba demo dáta: `docker compose down -v` a znova `docker compose up`.")
         con.execute(SCHEMA_PATH.read_text())
-        row = con.execute("SELECT version FROM schema_meta").fetchone()
-        if row is None:
+        if found is None:
             con.execute("INSERT INTO schema_meta(version) VALUES (%s)", (SCHEMA_VERSION,))
             log.info("database schema v%s created", SCHEMA_VERSION)
-        elif row["version"] != SCHEMA_VERSION:
-            raise SchemaMismatch(
-                f"Databáza má schému v{row['version']}, aplikácia potrebuje v{SCHEMA_VERSION}. "
-                "Ak sú v nej iba demo dáta: `docker compose down -v` a znova `docker compose up`.")
         if self.seeder:
             self.seeder(con)
+
+    @staticmethod
+    def _stored_version(con: psycopg.Connection) -> int | None:
+        """Verzia schémy v databáze: None = prázdna databáza, 0 = tabuľky bez schema_meta (neznáma stará schéma)."""
+        if con.execute("SELECT to_regclass('public.schema_meta') AS t").fetchone()["t"] is None:
+            has_tables = con.execute("SELECT 1 FROM pg_tables WHERE schemaname = 'public' LIMIT 1").fetchone()
+            return 0 if has_tables else None
+        row = con.execute("SELECT version FROM schema_meta").fetchone()
+        return row["version"] if row else None
