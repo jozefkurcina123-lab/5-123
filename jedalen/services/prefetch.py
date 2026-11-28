@@ -23,6 +23,7 @@ from ..menu.service import MenuService
 log = logging.getLogger(__name__)
 
 WORKDAYS = frozenset(range(5))  # pondelok-piatok (jedálne cez víkend nevaria)
+AHEAD_DAYS = 4                  # + dnešok = 5 dní, ako kalendár obedov
 
 
 def parse_times(spec: str) -> tuple[clock, ...]:
@@ -62,6 +63,7 @@ class PrefetchStatus:
     source: str | None = None     # "live" alebo "cache" (Measured z webu / uložená kópia)
     items: int = 0
     unknown_macros: int = 0       # položky, ktorým AI nedala odhad (non-ideal C)
+    ahead: int = 0                # koľko ďalších dní dopredu sa pripravilo
     seconds: float = 0.0
     error: str | None = None
     next_run: str | None = None
@@ -82,21 +84,40 @@ class MenuPrefetcher:
         status = PrefetchStatus(last_run=_iso(datetime.now()), next_run=self.status.next_run)
         try:
             data = self.menus.get(date)
-            canteens = [c for c in data["canteens"] if c["items"]]
-            items = [it for c in canteens for it in c["items"]]
-            self.annotator.enrich(items)
-            self.pairing.scores(canteens)
+            items = self._warm(data)
             status.ok, status.date, status.source = True, data["date"], data.get("source")
             status.items = len(items)
             status.unknown_macros = sum(it["ai"].get("status") == "unknown" for it in items)
-            log.info("prefetch: %s (%s) - %d položiek, %d bez makier, %.1f s", status.date, status.source,
-                     status.items, status.unknown_macros, time.time() - started)
+            if date is None:  # ďalšie zverejnené dni (kalendár obedov ich ukazuje dopredu)
+                status.ahead = self._warm_ahead(data)
+            log.info("prefetch: %s (%s) - %d položiek, %d bez makier, +%d dní dopredu, %.1f s", status.date,
+                     status.source, status.items, status.unknown_macros, status.ahead, time.time() - started)
         except Exception as e:  # noqa: BLE001 - príprava na pozadí nesmie zhodiť server
             status.ok, status.error = False, str(e)
             log.warning("prefetch failed: %s", e)
         status.seconds = round(time.time() - started, 1)
         self.status = status
         return status
+
+    def _warm(self, menu: dict) -> list[dict]:
+        canteens = [c for c in menu["canteens"] if c["items"]]
+        items = [it for c in canteens for it in c["items"]]
+        self.annotator.enrich(items)
+        self.pairing.scores(canteens)
+        return items
+
+    def _warm_ahead(self, menu: dict) -> int:
+        """Pripraví aj nasledujúce zverejnené dni; zlyhanie jedného dňa nezastaví ostatné."""
+        today = datetime.now().date().isoformat()
+        ahead = sorted({d["date"] for d in menu.get("days", [])} - {menu["date"]})
+        done = 0
+        for day in [d for d in ahead if d >= today][:AHEAD_DAYS]:
+            try:
+                self._warm(self.menus.get(day))
+                done += 1
+            except Exception as e:  # noqa: BLE001
+                log.warning("prefetch %s failed: %s", day, e)
+        return done
 
     async def run_forever(self) -> None:
         """Hneď po štarte jedna príprava, potom podľa rozvrhu. Ukončí sa zrušením úlohy (vypnutie servera)."""

@@ -114,6 +114,25 @@ def build_router(c: Container) -> APIRouter:
     def report(month: str | None = None, user: User = Depends(me)):
         return c.reports.monthly(user.id, month)
 
+    # --- kalendár obedov (odber v Google / Apple / Outlook kalendári)
+    def base_url(request: Request) -> str:
+        return c.settings.public_url or str(request.base_url).rstrip("/")
+
+    @api.get("/me/calendar")
+    def my_calendar(request: Request, user: User = Depends(me)):
+        """Osobný odkaz na kalendár; študent si ho raz pridá a návrhy obedov mu chodia samé."""
+        url = f"{base_url(request)}/api/calendar/{c.calendar.token(user.id)}.ics"
+        return {"url": url, "webcal": "webcal://" + url.split("://", 1)[1], "download": url + "?download=1"}
+
+    @api.get("/calendar/{token}.ics", include_in_schema=False)
+    def calendar_feed(token: str, request: Request, download: bool = False):
+        """Verejné (kalendár sa nevie prihlásiť) - autorizuje podpísaný token v odkaze."""
+        body = c.calendar.feed(token, base_url(request))
+        disposition = "attachment" if download else "inline"
+        return Response(body, media_type="text/calendar; charset=utf-8",
+                        headers={"Content-Disposition": f'{disposition}; filename="obedy-dotacka.ics"',
+                                 "Cache-Control": "no-cache"})
+
     # --- demo pomôcky
     if c.settings.demo_mode:
         @api.post("/demo/offline")
