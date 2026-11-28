@@ -14,7 +14,7 @@ from database import LedgerRepository, ProfileRepository, User
 from ..ai.annotator import MenuAnnotator
 from ..ai.pairing import PairingScorer, PairScores
 from ..ai.preferences import PreferenceMatcher
-from ..menu import MenuService
+from ..menu import MenuService, unpriced_warning
 from ..menu.roles import Role
 from ..money import ZERO, dec, eur
 from ..planner.explain import explain_option
@@ -107,8 +107,12 @@ class RecommendService:
         pairs = self.pairing.scores(canteens)
         food = [it for c in canteens for it in c["items"] if it["role"] != Role.PACKAGING]
         base = dec(self.ledger.day(uid, menu["date"])["eligible"]) if uid is not None else ZERO
-        return Context(menu=menu, canteens=canteens, prefs=prefs, scores=score_items(food, prefs, self.matcher, req.craving),
-                       pairs=pairs, base=base, base_value=subsidy_band(base).value_or_zero)
+        ctx = Context(menu=menu, canteens=canteens, prefs=prefs, scores=score_items(food, prefs, self.matcher, req.craving),
+                      pairs=pairs, base=base, base_value=subsidy_band(base).value_or_zero)
+        warning = unpriced_warning(canteens)
+        if warning:
+            ctx.notices.append(warning)
+        return ctx
 
     @staticmethod
     def _tier_plans(tier: str, prefs: Prefs, ctx: Context) -> list[TierPlan]:

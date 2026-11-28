@@ -23,7 +23,7 @@ def parse_price(text: str) -> float | None:
 
 
 def parse_menu(html: str, requested_date: str | None) -> dict:
-    """{date, days, canteens[{name, color, open, close, items[...]}]}"""
+    """{date, days, canteens[{name, color, open, close, items[...], unpriced[...]}]}"""
     soup = BeautifulSoup(html, "html.parser")
     boxes = soup.select("div.jedalen-small")
     if not boxes:
@@ -59,15 +59,19 @@ def _canteens(boxes) -> list[dict]:
         h2 = box.find("h2")
         if not h2:
             continue
-        items = []
+        items, unpriced = [], []
         for group in box.select("div.group"):
             header = group.select_one(".header")
             category = header.get_text(strip=True) if header else ""
             for row in group.select("div.row.has_popup"):
                 item = _item(row, category)
-                if item:
-                    next_id += 1
-                    items.append({"id": f"i{next_id}", **item})
+                if item is None:
+                    continue
+                if item["price"] is None:  # non-ideal D: bez ceny sa nedá započítať, len upozorníme
+                    unpriced.append({"name": item["name"], "category": category})
+                    continue
+                next_id += 1
+                items.append({"id": f"i{next_id}", **item})
         start, end = box.select_one("li.start"), box.select_one("li.end")
         canteens.append({
             "name": h2.get_text(strip=True),
@@ -75,6 +79,7 @@ def _canteens(boxes) -> list[dict]:
             "open": start.get("data-time", "")[:5] if start else "",
             "close": end.get("data-time", "")[:5] if end else "",
             "items": items,
+            "unpriced": unpriced,
         })
     return canteens
 
@@ -89,8 +94,19 @@ def _item(row, category: str) -> dict | None:
     if span:
         span.extract()
     name = " ".join(cols[0].get_text(" ", strip=True).split())
-    price = parse_price(cols[1].get_text())
-    if price is None:
+    if not name:
         return None
+    price = parse_price(cols[1].get_text())  # None = chýba cena (rieši _canteens)
     return {"name": name, "category": category, "price": price, "allergens": allergens,
             "role": str(role_for(category, name))}
+
+
+def unpriced_warning(canteens: list[dict]) -> str | None:
+    """Non-ideal D: upozornenie na položky bez ceny (do výpočtov sa nedostanú). None = všetko má cenu."""
+    missing = [(u["name"], c["name"]) for c in canteens for u in c.get("unpriced", [])]
+    if not missing:
+        return None
+    count = len(missing)
+    noun = "položka" if count == 1 else "položky" if count < 5 else "položiek"
+    names = ", ".join(f"{name} ({canteen})" for name, canteen in missing[:3]) + (" …" if count > 3 else "")
+    return f"{count} {noun} bez ceny: {names}. Do výpočtov sa nezapočítava - over cenu v pokladni."

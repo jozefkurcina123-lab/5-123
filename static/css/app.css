@@ -387,3 +387,6 @@ details.why .muted { color: var(--muted); }
   .canteen .row:hover { background: none; }
   .canteen .row:active { background: var(--accent-soft); border-radius: 6px; }
 }
+
+/* ---------- non-ideal D: položka bez ceny ---------- */
+.canteen .unpriced { margin: 0 12px 10px; font-size: 12px; }

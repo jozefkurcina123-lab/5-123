@@ -123,21 +123,93 @@ docker compose run --rm --no-deps -v "${PWD}/jedalen:/app/jedalen" -v "${PWD}/te
 
 ---
 
-## 5. Čo ďalej
+## 5. Mobilné rozhranie
+
+Na telefóne (šírka do 880 px) vyzerá appka ako natívna aplikácia; **desktop je nezmenený**.
+
+- **Dolná navigácia** s ikonami: Lístok · AI návrh · Report · Profil. Každá záložka ukáže iba svoje panely
+  (predtým bolo treba prescrollovať ~1 700 px košíka a preferencií, kým začal lístok).
+- **Lístok sa scrolluje ako celá stránka** — žiadne okienka jedální so scrollom vo vnútri.
+- **Košík**: plávajúca lišta nad navigáciou („2 položky · zaplatíš 1,90 €“), ťuknutie vysunie košík zdola.
+- Profil na mobile = Petrova stránka profilu + preferencie + kalendár obedov.
+- Väčšie dotykové plochy, 16px písmo vo formulároch (iOS nezoomuje), „Pridať na plochu“ (`static/manifest.webmanifest`).
+
+| | |
+|---|---|
+| Kód | `static/js/views/mobile.js` (lišta a vysúvací košík), mobilný blok na konci `static/css/app.css` |
+| Smerovanie | `static/js/main.js` nastavuje `body[data-page]`, CSS podľa toho ukazuje panely |
+
+---
+
+## 6. Doplnené medzery zo zadania
+
+### Non-ideal D: položka bez ceny (spec kap. 8)
+
+Parser predtým položku bez ceny ticho zahodil. Teraz ju uloží do `canteen.unpriced`, do výpočtov sa nedostane
+(nedá sa pridať do košíka ani do návrhu) a appka upozorní:
+
+- v okienku jedálne: „1 položka bez ceny (…) - nezapočítané, over v pokladni.“
+- v AI návrhu (a teda aj v kalendári) ako oznam pri návrhoch.
+
+Kód: `jedalen/menu/parser.py` (`unpriced_warning`), `jedalen/services/recommend.py`, `static/js/views/menu.js`.
+
+### Oprava: optimalizátor mohol „dorovnať“ prah PET fľašou (non-ideal F)
+
+Optimalizátor vynechával iba obaly; **zálohovanú PET fľašu rátal do súčtu ako jedlo**. Pri PET za 0,40 € bol jeho
+*najlepší* návrh „rizoto 3,80 € + Kofola PET = 4,20 € → 1 dotácia“ — v skutočnosti bez dotácie
+(CLAUDE.md pravidlo 3). Teraz optimalizátor nepoužije nič, čo sa do dotácie nepočíta
+(`jedalen/planner/optimizer.py`, test `test_optimizer_never_reaches_threshold_with_pet_bottle`).
+
+### Testy demo scenára a non-ideal prípadov — `tests/test_nonideal.py`
+
+Cez skutočný košík a optimalizátor (bez DB a AI, dotovateľnosť podľa skutočného pravidla TUKE):
+
+| Test | Čo overuje |
+|---|---|
+| demo scenár (spec kap. 12) | 3,80 € → „Si 0,40 € pod hranicou“ → tip „Puding“ → 4,30 € → 1 dotácia, **zaplatí 1,90 €**; optimalizátor sám nájde rovnakú kombináciu |
+| A — diera v pásmach | 16,00 € → nehádá (`pay = None`), 2 varianty: 3 dotácie / 4 dotácie (+0,80 €) |
+| D — bez ceny | parser položku vynechá, upozornenie s názvom a jedálňou |
+| E — mesačný limit | varovanie „Mesačný limit dotácií (40) je vyčerpaný“ |
+| F — obal / PET | PET nezdvihne súčet nad 4,20 €, nie je v tipoch ani v optimalizátore |
+| G — rozpočet < 4,20 € | plán bez dotácie + presné varovanie |
+| naprieč prevádzkami | 0,50 € z bufetu + 3,80 € obed = 1 dotácia |
+
+### Meraný Hassle Receipt (spec kap. 9) — `scripts/hassle_receipt.py`
+
+Skript prejde tok „otvor appku → Vyskladaj mi jedlo → do košíka“ proti bežiacej appke s demo profilom
+z kap. 12 a výsledok zapíše do [`docs/hassle-receipt.md`](hassle-receipt.md):
+
+```powershell
+python scripts/hassle_receipt.py --out docs/hassle-receipt.md          # lokálne
+python scripts/hassle_receipt.py https://….trycloudflare.com            # verejná adresa
+```
+
+Posledné meranie: **8 454** kombinácií, ktoré by študent musel prepočítať, → **0**; čakanie na výpočet
+**0,08 s**; **2** kliky v appke, **0** s kalendárom. Stĺpec „Pred“ ostáva odhad zo špecifikácie a je tak označený.
+
+---
+
+## 7. Čo ďalej
 
 Zoradené podľa prínosu pre demo; pri každom je, koho oblasť sa to týka.
 
 | # | Čo | Prečo | Oblasť |
 |---|---|---|---|
 | 1 | **Karta „Dnes pre teba“** hore na lístku: najlepší návrh podľa profilu + tlačidlo „Beriem to“ (naplní košík ako Draft) | z 2 klikov na 1 — merateľné zlepšenie Hassle Receipt (spec kap. 9); backend už existuje (`/api/recommend`) | frontend (Peter) |
-| 2 | **Testy demo scenára a non-ideal A, D, F, G cez košík** | CLAUDE.md test demo scenára (3,80 + 0,50 → 4,30 → 1,90 €) vyžaduje; kvalita kódu je 25 % hodnotenia | iba `tests/`, nikomu nezasahuje |
-| 3 | **Trvalé nasadenie na VPS** (nasadenie B): `git clone`, `.env`, `docker compose up -d --build` + Caddy pre HTTPS, `COOKIE_SECURE=true`, silné `POSTGRES_PASSWORD`, `DEMO_MODE=false`, pevný `PUBLIC_URL` | stála adresa → odkazy na kalendár prestanú „expirovať“; postup je v `README.md` | tím (rozhodnutie o serveri) |
-| 4 | **Meraný Hassle Receipt**: skript, ktorý prejde demo scenár proti bežiacej appke a zmeria kroky a čas | hodnotenie „Evidence“ (20 %) chce čísla, nie odhady | nový `scripts/`, nikomu nezasahuje |
-| 5 | **„Kúpil si včerajší návrh?“** pri ďalšom otvorení appky — jedno ťuknutie Áno / Nie | evidencia ostane presná bez toho, aby si študent musel pamätať potvrdiť nákup | frontend + `/api/purchase` |
-| 6 | **Push notifikácia ~10:45** (PWA + service worker) | appku netreba ani otvárať, ani mať kalendár | väčšia práca, až nakoniec |
+| 2 | **Trvalé nasadenie na VPS** (nasadenie B): `git clone`, `.env`, `docker compose up -d --build` + Caddy pre HTTPS, `COOKIE_SECURE=true`, silné `POSTGRES_PASSWORD`, `DEMO_MODE=false`, pevný `PUBLIC_URL` | stála adresa → odkazy na kalendár prestanú „expirovať“; postup je v `README.md` | tím (rozhodnutie o serveri) |
+| 3 | **„Kúpil si včerajší návrh?“** pri ďalšom otvorení appky — jedno ťuknutie Áno / Nie | evidencia ostane presná bez toho, aby si študent musel pamätať potvrdiť nákup | frontend + `/api/purchase` |
+| 4 | **Push notifikácia ~10:45** (PWA + service worker) | appku netreba ani otvárať, ani mať kalendár | väčšia práca, až nakoniec |
+
+### Polish (bez nových funkcií)
+
+- Prejsť demo scenár z kap. 12 krok po kroku na mobile aj desktope a opraviť, čo drhne — presne to uvidí porota.
+- Prvé otvorenie dňa: ukázať ceny hneď a makrá doplniť, keď dobehne AI (dnes len spinner).
+- Zjednotiť prázdne stavy a chybové hlášky.
 
 ### Známe drobnosti
 
+- Po zmene schémy databázy (napr. v5 z profilu) treba lokálne `docker compose down -v` a `docker compose up -d --build`
+  — zmaže lokálnu databázu, demo dáta sa vrátia samé; potom `docker start dotacka-tunnel`.
 - `uv` nie je na každom PC — testy a linter sa dajú spustiť v Docker kontajneri (príkaz vyššie).
 - `ruff check` hlási staršie upozornenia v pôvodnom kóde (poradie importov, `Depends` v defaultoch,
   `re.I`); nové moduly sú čisté.

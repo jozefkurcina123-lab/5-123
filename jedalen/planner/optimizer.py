@@ -32,6 +32,11 @@ class Combo:
     items: Chosen
 
 
+def _subsidy_eligible(item: dict) -> bool:
+    """Podľa anotácie (pravidlo TUKE v apply_measured_rules); položka bez anotácie sa považuje za dotovateľnú."""
+    return item.get("ai", {}).get("is_subsidy_eligible", True)
+
+
 def units(chosen: Chosen) -> list[dict]:
     """Kombinácia rozbalená na jednotlivé kusy (2× stehno = dve porcie)."""
     return [it for it, qty in chosen for _ in range(qty)]
@@ -43,8 +48,9 @@ class ComboSearch:
         self.scores = scores
         self.pairs = pairs
         self.prefs = prefs
-        self.candidates = sorted((it for it in items if it["role"] != Role.PACKAGING and scores.allowed(it)),
-                                 key=lambda it: -it["price"])
+        # obal ani zálohovaná PET fľaša sa do dotácie nepočítajú (non-ideal F) - nesmú "dorovnať" prah
+        self.candidates = sorted((it for it in items if it["role"] != Role.PACKAGING and _subsidy_eligible(it)
+                                  and scores.allowed(it)), key=lambda it: -it["price"])
         has_main = any(it["role"] == Role.MAIN for it in self.candidates)
         # v kaviarni bez hlavných jedál (alebo bez dotácie) je jedlom aj bageta/panini
         self.main_roles = {Role.MAIN} if has_main and not allow_snacks else {Role.MAIN, Role.SNACK}

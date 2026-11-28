@@ -82,8 +82,18 @@ function canteenBox(canteen) {
   return `<div class="canteen" style="--c:${esc(canteen.color || "#a4a4a4")}">
     <div class="head">${esc(canteen.name)}</div>
     <div class="scroll"><div class="cols">${body}</div></div>
+    ${unpricedNote(canteen)}
     ${timeline(canteen)}
   </div>`;
+}
+
+/** Non-ideal D: položky bez ceny sa nedajú pridať do košíka ani započítať - aspoň o nich vieme. */
+function unpricedNote(canteen) {
+  const missing = canteen.unpriced || [];  // staršie uložené kópie lístka toto pole nemajú
+  if (!missing.length) return "";
+  const noun = missing.length === 1 ? "položka" : missing.length < 5 ? "položky" : "položiek";
+  return `<div class="warn tip unpriced" title="${esc(missing.map(u => u.name).join(", "))}">
+    ${missing.length} ${noun} bez ceny (${esc(missing.map(u => u.name).join(", "))}) - nezapočítané, over v pokladni.</div>`;
 }
 
 function menuRow(item) {
