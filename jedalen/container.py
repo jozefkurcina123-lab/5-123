@@ -23,6 +23,7 @@ from .auth.throttle import LoginThrottle
 from .config import Settings
 from .menu.service import MenuFileCache, MenuService
 from .services.cart import CartService, PurchaseService
+from .services.prefetch import MenuPrefetcher, parse_times
 from .services.recommend import RecommendService
 from .services.report import ReportService
 
@@ -41,6 +42,7 @@ class Container:
     purchases: PurchaseService
     recommender: RecommendService
     reports: ReportService
+    prefetcher: MenuPrefetcher
 
 
 def build_container(settings: Settings) -> Container:
@@ -59,4 +61,5 @@ def build_container(settings: Settings) -> Container:
         preferences=preferences, ledger=ledger, cart=cart, purchases=PurchaseService(cart, ledger),
         recommender=RecommendService(menus, annotator, pairing, PreferenceMatcher(llm), preferences, ledger),
         reports=ReportService(ledger),
+        prefetcher=MenuPrefetcher(menus, annotator, pairing, parse_times(settings.prefetch_times)),
     )

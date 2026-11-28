@@ -23,7 +23,8 @@ class Settings:
     cookie_secure: bool    # za HTTPS nastav COOKIE_SECURE=true
     demo_mode: bool        # demo účty (rýchle prihlásenie) a simulácia výpadku webu
     port: int
-    data_dir: Path         # cache lístka a AI výsledkov (nie databáza)
+    prefetch_times: str    # kedy pripraviť lístok + AI na pozadí (pracovné dni), "off" = iba pri štarte
+    data_dir: Path        # cache lístka a AI výsledkov (nie databáza)
     static_dir: Path
 
 
@@ -66,6 +67,7 @@ def load_settings(project_dir: Path = PROJECT_DIR) -> Settings:
         cookie_secure=_flag("COOKIE_SECURE", False),
         demo_mode=_flag("DEMO_MODE", True),
         port=int(os.environ.get("PORT", 8000)),
+        prefetch_times=os.environ.get("PREFETCH_TIMES", "06:30,10:00"),
         data_dir=project_dir / "data",
         static_dir=project_dir / "static",
     )

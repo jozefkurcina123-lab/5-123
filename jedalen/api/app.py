@@ -1,7 +1,8 @@
 """FastAPI aplikácia: routery, statické súbory a mapovanie doménových chýb na HTTP."""
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -33,7 +34,12 @@ ERROR_STATUS = {
 def create_app(container: Container) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        # lístok + AI anotácie sa pripravia na pozadí, aby prvé otvorenie dňa nečakalo na AI
+        prefetch = asyncio.create_task(container.prefetcher.run_forever())
         yield
+        prefetch.cancel()
+        with suppress(asyncio.CancelledError):
+            await prefetch
         container.db.close()
 
     app = FastAPI(title="DoTácka", lifespan=lifespan)
@@ -50,7 +56,8 @@ def create_app(container: Container) -> FastAPI:
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():
-        return JSONResponse({"ok": container.db.ping()}, status_code=200 if container.db.ping() else 503)
+        ok = container.db.ping()
+        return JSONResponse({"ok": ok, "prefetch": container.prefetcher.snapshot()}, status_code=200 if ok else 503)
 
     @app.get("/", include_in_schema=False)
     def index():

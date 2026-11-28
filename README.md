@@ -101,6 +101,10 @@ docker compose up -d --build
 | `APP_PORT` | nie | `8000` |
 | `DATABASE_URL` | iba pri `uv run app.py` s inými údajmi | `postgresql://dotacka:dotacka@localhost:5442/dotacka` |
 | `TZ` | nie | `Europe/Bratislava` (v Dockeri) |
+| `PREFETCH_TIMES` | nie | `06:30,10:00` — kedy (pracovné dni) server sám pripraví lístok + AI anotácie; `off` = iba pri štarte |
+
+Server pri štarte a v časy `PREFETCH_TIMES` sám načíta lístok a predpočíta AI anotácie a párovanie príloh,
+takže študent po otvorení aplikácie na AI nečaká. Stav poslednej prípravy: `http://localhost:8000/healthz`.
 
 Bez API kľúča aplikácia beží, ale jedlá bez uloženej anotácie budú mať „neznáme makrá“ (non-ideal C).
 
