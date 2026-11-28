@@ -1,10 +1,12 @@
 import dataclasses
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 
 from jedalen.api import create_app
 from jedalen.auth.passwords import hash_password, verify_password
+from jedalen.auth.service import InvalidInput, normalize_email
 from jedalen.auth.throttle import LoginThrottle
 from jedalen.config import load_settings
 from jedalen.container import build_container
@@ -24,6 +26,16 @@ def test_login_throttle_blocks_after_five_failures():
     assert t.blocked("u@tuke.sk")
     t.reset("u@tuke.sk")
     assert not t.blocked("u@tuke.sk")
+
+
+def test_normalize_email_requires_full_domain():
+    """Adresa bez domény (`matus@t`) sa odmietne; `matus@tuke.sk` aj `matus+obed@tuke.sk` prejdú."""
+    assert normalize_email("matus@tuke.sk") == "matus@tuke.sk"
+    assert normalize_email("matus+obed@tuke.sk") == "matus+obed@tuke.sk"
+    assert normalize_email("  Matus@TUKE.sk  ") == "matus@tuke.sk"
+    for bad in ["matus@t", "matus@tuke..sk", "matus@tuke.", "matus@.sk", "@tuke.sk", "matus", "ma tus@tuke.sk"]:
+        with pytest.raises(InvalidInput):
+            normalize_email(bad)
 
 
 def test_auth_and_ownership_flow(pg_url):
@@ -116,3 +128,32 @@ def test_recommend_rate_limit(pg_url):
         assert client.post("/api/recommend", json={"tier": "1"}).status_code == 200
         assert client.post("/api/recommend", json={"tier": "1"}).status_code == 200
         assert client.post("/api/recommend", json={"tier": "1"}).status_code == 429
+
+
+def test_register_and_change_email_reject_address_without_domain(pg_url):
+    """Pravidlo platí aj pri priamom volaní API, nielen vo formulári."""
+    settings = dataclasses.replace(load_settings(), database_url=pg_url)
+    app = create_app(build_container(settings))
+    with TestClient(app) as client:
+        r = client.post("/api/auth/register", json={"email": "matus@t", "name": "Test", "password": "heslo1234"})
+        assert r.status_code == 422 and "e-mail" in r.json()["detail"]
+
+        email = f"matus+obed-{uuid.uuid4().hex[:8]}@tuke.sk"
+        r = client.post("/api/auth/register", json={"email": email, "name": "Test", "password": "heslo1234"})
+        assert r.status_code == 201 and r.json()["email"] == email
+
+        r = client.patch("/api/me/email", json={"email": "matus@t", "password": "heslo1234"})
+        assert r.status_code == 422 and "e-mail" in r.json()["detail"]
+        assert client.get("/api/me").json()["email"] == email  # nezmenilo sa
+
+
+def test_recommend_rejects_craving_over_500_chars(pg_url):
+    """Limit dopytu vynucuje API; frontend ho kontroluje vopred, aby sa nič neodosielalo."""
+    settings = dataclasses.replace(load_settings(), database_url=pg_url)
+    app = create_app(build_container(settings))
+    with TestClient(app) as client:
+        ok = client.post("/api/recommend", json={"tier": "1", "craving": "x" * 500})
+        assert ok.status_code == 200
+        too_long = client.post("/api/recommend", json={"tier": "1", "craving": "x" * 501})
+        assert too_long.status_code == 422
+        assert too_long.json()["detail"][0]["type"] == "string_too_long"

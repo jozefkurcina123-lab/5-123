@@ -2,7 +2,7 @@
 
 import {api} from "../api.js";
 import {EVENTS, emit, prefs, state} from "../state.js";
-import {$, $$, esc, selectSegment, store, syncMulti} from "../util.js";
+import {$, $$, EMAIL_INVALID, esc, isEmail, selectSegment, store, syncMulti} from "../util.js";
 import {migrateGuestCart} from "./cart.js";
 
 const ALLERGENS = ["Obilniny (lepok)", "Kôrovce", "Vajcia", "Ryby", "Arašidy", "Sója", "Mlieko", "Orechy", "Zeler",
@@ -97,6 +97,23 @@ function showAuthErr(msg) {
   $("#authErr").textContent = msg || "";
 }
 
+/** Chyba pri konkrétnom poli: text pod poľom + červený rámik (rovnaké správanie ako pri dopyte). */
+function showFieldErr(input, box, msg) {
+  box.hidden = !msg;
+  box.textContent = msg || "";
+  input.classList.toggle("invalid", Boolean(msg));
+  input.setAttribute("aria-invalid", String(Boolean(msg)));
+  if (msg) input.focus();
+}
+
+/** Overí e-mail ešte pred odoslaním; vráti true, ak je v poriadku (backend má rovnaké pravidlo). */
+function checkEmail(input, box) {
+  const value = input.value.trim();
+  const msg = !value ? "Zadaj e-mail." : !isEmail(value) ? EMAIL_INVALID : "";
+  showFieldErr(input, box, msg);
+  return !msg;
+}
+
 function setAvatar(el, user) {
   if (user.avatar_url) {
     el.innerHTML = `<img src="${esc(user.avatar_url)}" alt="">`;
@@ -159,10 +176,13 @@ function onSignedOut() {
 async function onAuthSubmit(e) {
   e.preventDefault();
   showAuthErr("");
+  showFieldErr($("#authEmail"), $("#authEmailErr"), "");
+  const email = $("#authEmail").value.trim();
+  // pri registrácii kontrolujeme formát e-mailu vopred, aby sa hláška ukázala pri poli
+  if (authMode === "register" && !checkEmail($("#authEmail"), $("#authEmailErr"))) return;
   const btn = $("#authSubmit");
   btn.disabled = true;
   try {
-    const email = $("#authEmail").value.trim();
     const password = $("#authPass").value;
     const user = authMode === "register"
       ? await api.register({email, name: $("#authName").value.trim(), password})
@@ -174,7 +194,12 @@ async function onAuthSubmit(e) {
     $("#authPass").value = "";
     onSignedIn(user);
   } catch (err) {
-    showAuthErr(err.message);
+    // chybu konkrétneho poľa (napr. "Zadaj platný e-mail.") ukážeme pri poli, inak v hlavičke formulára
+    if (err.status === 422 || /e-mail/i.test(err.message || "")) {
+      showFieldErr($("#authEmail"), $("#authEmailErr"), err.message);
+    } else {
+      showAuthErr(err.message);
+    }
   } finally {
     btn.disabled = false;
   }
@@ -230,6 +255,7 @@ export function renderProfilePage() {
         <form id="emailForm" autocomplete="off">
           <label for="newEmailInput">Nový e-mail</label>
           <input type="email" id="newEmailInput" value="${esc(u.email || "")}" required maxlength="254">
+          <div class="err field-err" id="newEmailErr" hidden></div>
           <label for="emailPassInput">Aktuálne heslo</label>
           <input type="password" id="emailPassInput" required autocomplete="current-password">
           <div class="hint" id="emailStatus"></div>
@@ -296,6 +322,7 @@ export function renderProfilePage() {
 
   $("#emailForm").addEventListener("submit", async e => {
     e.preventDefault();
+    if (!checkEmail($("#newEmailInput"), $("#newEmailErr"))) return;
     $("#emailStatus").textContent = "Ukladám…";
     try {
       const updated = await api.changeEmail($("#newEmailInput").value.trim(), $("#emailPassInput").value);
@@ -304,7 +331,12 @@ export function renderProfilePage() {
       renderProfilePage();
       $("#emailStatus").textContent = "E-mail zmenený.";
     } catch (err) {
-      $("#emailStatus").textContent = "Chyba: " + err.message;
+      if (err.status === 422) {
+        showFieldErr($("#newEmailInput"), $("#newEmailErr"), err.message);
+        $("#emailStatus").textContent = "";
+      } else {
+        $("#emailStatus").textContent = "Chyba: " + err.message;
+      }
     }
   });
 

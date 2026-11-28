@@ -30,6 +30,14 @@ export function syncMulti(details) {
     : names.length === 1 ? names[0] : `${names[0]} + ${names.length - 1} ${names.length === 2 ? "ďalšia" : names.length < 6 ? "ďalšie" : "ďalších"}`;
 }
 
+/**
+ * Formát e-mailu - rovnaké pravidlo ako `normalize_email` na backende: lokálna časť, `@`,
+ * doména s aspoň jednou bodkou a neprázdnymi časťami (`matus@t` neprejde, `matus@tuke.sk` áno).
+ */
+const EMAIL_RE = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
+export const isEmail = value => EMAIL_RE.test(String(value ?? "").trim());
+export const EMAIL_INVALID = "Zadaj platný e-mail (napr. matus@tuke.sk).";
+
 /** Trvalé nastavenia prehliadača (profil, košík pre deň, jedáleň). */
 export const store = {
   get: (key, fallback) => {
