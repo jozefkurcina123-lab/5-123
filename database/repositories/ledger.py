@@ -82,6 +82,15 @@ class LedgerRepository:
                             (uid, date, amount, canteen, eligible, basket_id))
         return basket_id
 
+    def update_manual(self, uid: int, entry_id: int, date: str, amount, canteen: str,
+                      eligible: bool, note: str) -> bool:
+        """Opraví vlastný ručne zadaný nákup (napr. preklep v sume); seed a košík sa neupravujú."""
+        with self.db.connect() as con:
+            return con.execute(
+                "UPDATE ledger SET date=%s, amount_cents=%s, canteen=%s, is_eligible=%s, note=%s "
+                "WHERE id=%s AND user_id=%s AND source='manual'",
+                (date, to_cents(amount), canteen, bool(eligible), note, entry_id, uid)).rowcount > 0
+
     def eaten(self, uid: int, first: str, last: str) -> list[dict]:
         """Jedlá z potvrdených nákupov (košíkov) v dňoch [first, last] - pre sledovanie kcal a bielkovín.
 

@@ -35,6 +35,7 @@ export const api = {
   cart: body => request("POST", "/api/cart", body),
   purchase: body => request("POST", "/api/purchase", body),
   addPurchase: body => request("POST", "/api/ledger", body),
+  updatePurchase: (id, body) => request("PUT", `/api/ledger/${id}`, body),
   deletePurchase: id => request("DELETE", `/api/ledger/${id}`),
   recommend: body => request("POST", "/api/recommend", body),
   report: () => request("GET", "/api/report"),
