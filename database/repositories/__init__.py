@@ -2,5 +2,14 @@
 from .ledger import LedgerRepository
 from .menu_store import MenuStore
 from .profiles import ProfileRepository
+from .users import EmailTaken, SessionRepository, User, UserRepository
 
-__all__ = ["LedgerRepository", "MenuStore", "ProfileRepository"]
+__all__ = [
+    "EmailTaken",
+    "LedgerRepository",
+    "MenuStore",
+    "ProfileRepository",
+    "SessionRepository",
+    "User",
+    "UserRepository",
+]

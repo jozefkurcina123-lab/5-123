@@ -1,0 +1,125 @@
+"""API endpointy. Každý handler len zavolá službu z kontajnera; všetko okrem lístka vyžaduje prihlásenie."""
+from __future__ import annotations
+
+import time
+
+from fastapi import APIRouter, Depends, Request, Response
+
+from database import User
+
+from ..container import Container
+from ..profiles import Prefs
+from ..services.recommend import Request as RecommendInput
+from .deps import COOKIE_NAME, current_user_dependency, optional_user_dependency
+from .schemas import (
+    CartRequest,
+    LedgerEntry,
+    LoginRequest,
+    RecommendRequest,
+    RegisterRequest,
+    RenameRequest,
+)
+
+
+def build_router(c: Container) -> APIRouter:
+    api = APIRouter(prefix="/api")
+    me = current_user_dependency(c)
+    maybe_me = optional_user_dependency(c)
+
+    def profile_payload(user: User) -> dict:
+        return {**user.public(), "prefs": c.preferences.get(user.id)[2].model_dump()}
+
+    def start_session(response: Response, user: User, token: str) -> dict:
+        response.set_cookie(COOKIE_NAME, token, max_age=c.settings.session_days * 86400, httponly=True,
+                            samesite="lax", secure=c.settings.cookie_secure, path="/")
+        return profile_payload(user)
+
+    # --- účty a prihlásenie (verejné)
+    @api.post("/auth/register", status_code=201)
+    def register(req: RegisterRequest, response: Response):
+        user, token = c.auth.register(req.email, req.name, req.password)
+        return start_session(response, user, token)
+
+    @api.post("/auth/login")
+    def login(req: LoginRequest, response: Response):
+        user, token = c.auth.login(req.email, req.password)
+        return start_session(response, user, token)
+
+    @api.post("/auth/logout")
+    def logout(request: Request, response: Response):
+        c.auth.logout(request.cookies.get(COOKIE_NAME))
+        response.delete_cookie(COOKIE_NAME, path="/")
+        return {"ok": True}
+
+    # --- profil prihláseného používateľa
+    @api.get("/me")
+    def get_me(user: User = Depends(me)):
+        return profile_payload(user)
+
+    @api.patch("/me")
+    def rename_me(req: RenameRequest, user: User = Depends(me)):
+        return profile_payload(c.auth.rename(user, req.name))
+
+    @api.put("/me/preferences")
+    def save_preferences(prefs: Prefs, user: User = Depends(me)):
+        return c.preferences.save_prefs(user.id, prefs)
+
+    # --- jedálny lístok (verejný, je to verejný web TUKE)
+    @api.get("/menu")
+    def menu(date: str | None = None):
+        return c.menus.get(date)
+
+    @api.get("/annotations")
+    def annotations(date: str | None = None, _: User | None = Depends(maybe_me)):
+        """AI anotácie všetkých jedál dňa (a predpočítanie párovania príloh do cache)."""
+        data = c.menus.get(date)
+        items = [it for canteen in data["canteens"] for it in canteen["items"]]
+        started = time.time()
+        c.annotator.enrich(items)
+        c.pairing.scores([canteen for canteen in data["canteens"] if canteen["items"]])
+        return {"model": c.settings.model, "seconds": round(time.time() - started, 1),
+                "items": {it["id"]: {**it["ai"], "needs_side": it["needs_side"], "side_src": it["side_src"],
+                                     "side_reason": (it.get("side_check") or {}).get("reason", ""),
+                                     "role": it["role"]} for it in items}}
+
+    # --- AI odporúčanie
+    @api.post("/recommend")
+    def recommend(req: RecommendRequest, user: User | None = Depends(maybe_me)):
+        return c.recommender.recommend(user, RecommendInput(req.date, req.canteen, req.craving, req.tier, req.prefs))
+
+    # --- košík a evidencia nákupov
+    @api.post("/cart")
+    def cart(req: CartRequest, user: User | None = Depends(maybe_me)):
+        return c.cart.simulate(user.id if user else None, req.date, req.lines(), req.avoid_allergens)
+
+    @api.post("/purchase")
+    def purchase(req: CartRequest, user: User = Depends(me)):
+        return c.purchases.confirm(user.id, req.date, req.lines(), req.avoid_allergens)
+
+    @api.get("/ledger")
+    def ledger_day(date: str, user: User = Depends(me)):
+        return c.ledger.day(user.id, date)
+
+    @api.post("/ledger")
+    def ledger_add(entry: LedgerEntry, user: User = Depends(me)):
+        """Ručne zadaný nákup mimo lístka (napr. káva v bufete) - ráta sa do denného súčtu."""
+        c.ledger.add_manual(user.id, entry.date, entry.amount, entry.canteen, entry.is_eligible, entry.note)
+        return c.ledger.day(user.id, entry.date)
+
+    @api.delete("/ledger/{entry_id}")
+    def ledger_delete(entry_id: int, user: User = Depends(me)):
+        return {"ok": c.ledger.delete_for_user(user.id, entry_id)}
+
+    @api.get("/report")
+    def report(month: str | None = None, user: User = Depends(me)):
+        return c.reports.monthly(user.id, month)
+
+    # --- demo pomôcky
+    if c.settings.demo_mode:
+        @api.post("/demo/offline")
+        def demo_offline(on: bool = True):
+            """Demo: zapne/vypne simulovaný výpadok webu jedálne (non-ideal B)."""
+            c.menus.offline = on
+            return {"offline": on}
+
+    return api

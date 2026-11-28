@@ -86,3 +86,9 @@ class LedgerRepository:
         """Zmaže ručný alebo potvrdený nákup; seed dáta ostávajú."""
         with self.db.connect() as con:
             con.execute("DELETE FROM ledger WHERE id=%s AND source <> 'seed'", (entry_id,))
+
+    def delete_for_user(self, uid: int, entry_id: int) -> bool:
+        """Zmaže ručný alebo potvrdený nákup patriaci danému používateľovi."""
+        with self.db.connect() as con:
+            return con.execute("DELETE FROM ledger WHERE id=%s AND user_id=%s AND source <> 'seed'",
+                               (entry_id, uid)).rowcount > 0

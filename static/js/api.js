@@ -1,0 +1,37 @@
+// Volania backendu. Chyby API (aj s textom "detail") sa vyhodia ako Error so statusom.
+
+async function request(method, url, body) {
+  const r = await fetch(url, {
+    method,
+    headers: body ? {"Content-Type": "application/json"} : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(data.detail || r.statusText);
+    err.status = r.status;
+    throw err;
+  }
+  return data;
+}
+
+const query = params => {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== ""));
+  return q.toString() ? "?" + q : "";
+};
+
+export const api = {
+  me: () => request("GET", "/api/me"),
+  login: body => request("POST", "/api/auth/login", body),
+  register: body => request("POST", "/api/auth/register", body),
+  logout: () => request("POST", "/api/auth/logout"),
+  savePrefs: prefs => request("PUT", "/api/me/preferences", prefs),
+  menu: date => request("GET", "/api/menu" + query({date})),
+  annotations: date => request("GET", "/api/annotations" + query({date})),
+  cart: body => request("POST", "/api/cart", body),
+  purchase: body => request("POST", "/api/purchase", body),
+  addPurchase: body => request("POST", "/api/ledger", body),
+  deletePurchase: id => request("DELETE", `/api/ledger/${id}`),
+  recommend: body => request("POST", "/api/recommend", body),
+  report: () => request("GET", "/api/report"),
+};

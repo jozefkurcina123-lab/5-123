@@ -1,0 +1,130 @@
+// Jedálny lístok: výber dňa, stav dát (live/cache), okienka jedální a AI anotácie pri jedlách.
+
+import {api} from "../api.js";
+import {EVENTS, emit, prefs, state} from "../state.js";
+import {$, decimalComma, esc, eur, spinner} from "../util.js";
+import {toggleInCart} from "./cart.js";
+
+export function initMenu() {
+  $("#days").addEventListener("click", e => { if (e.target.dataset.d) loadMenu(e.target.dataset.d); });
+  $("#menu").addEventListener("click", e => {
+    const row = e.target.closest("[data-add]");
+    if (row) toggleInCart(row.dataset.add);
+  });
+}
+
+export async function loadMenu(date) {
+  $("#menu").innerHTML = `<div class="hint">${spinner("Načítavam jedálny lístok…")}</div>`;
+  try {
+    state.menu = await api.menu(date);
+  } catch (e) {
+    $("#menu").innerHTML = `<div class="empty err">${esc(e.message)}</div>`;
+    showBanner(`<b>Live načítanie zlyhalo</b> a pre tento deň nemám uloženú kópiu lístka.`);
+    return;
+  }
+  state.date = state.menu.date;
+  if (!date) state.homeDate = state.date;
+  state.annotations = {};
+  $("#days").innerHTML = state.menu.days.map(d =>
+    `<button data-d="${d.date}" class="${d.date === state.date ? "on" : ""}">${esc(d.label)}</button>`).join("");
+  renderDataStatus();
+  emit(EVENTS.MENU_LOADED);
+  loadAnnotations(state.date);
+}
+
+function showBanner(html) {
+  $("#banner").hidden = !html;
+  $("#banner").innerHTML = html || "";
+}
+
+/** Stav dát: live vs. uložená kópia pri výpadku webu (non-ideal B). */
+function renderDataStatus() {
+  const scraped = new Date(state.menu.scraped_at);
+  const isToday = scraped.toDateString() === new Date().toDateString();
+  const when = scraped.toLocaleTimeString("sk-SK", {hour: "2-digit", minute: "2-digit"})
+    + (isToday ? "" : " " + scraped.toLocaleDateString("sk-SK", {day: "numeric", month: "numeric"}));
+  const live = state.menu.source === "live";
+  $("#dataStatus").innerHTML = `<span class="live-dot ${live ? "" : "cache"}"></span>`
+    + (live ? `Live z jedalen.tuke.sk · stiahnuté ${when}` : `Uložená kópia z ${when}`);
+  showBanner(live ? "" : `<b>Live načítanie zlyhalo</b> - používam uložené dáta z ${when}. Ceny a ponuka nemusia byť aktuálne.`);
+}
+
+/** AI anotácia (diéta, bielkoviny, kcal) dobieha na pozadí; z cache je okamžitá. */
+async function loadAnnotations(date) {
+  $("#annStatus").innerHTML = spinner("AI odhaduje bielkoviny a kalórie…");
+  try {
+    const d = await api.annotations(date);
+    if (date !== state.date) return;  // medzitým prepnutý deň
+    state.annotations = d.items;
+    const unknown = Object.values(d.items).filter(a => a.status === "unknown").length;
+    $("#annStatus").textContent = "Bielkoviny a kcal sú odhad AI"
+      + (unknown ? ` · ${unknown} položiek s neznámymi makrami` : "");
+    renderMenu();
+  } catch (e) {
+    if (date === state.date) $("#annStatus").innerHTML = `<span class="err">AI anotácia zlyhala: ${esc(e.message)}</span>`;
+  }
+}
+
+export function renderMenu() {
+  if (!state.menu) return;
+  const canteens = state.menu.canteens.filter(c => c.items.length);
+  $("#menu").innerHTML = canteens.map(canteenBox).join("") || `<div class="empty">V tento deň nie je žiadna ponuka.</div>`;
+}
+
+function canteenBox(canteen) {
+  const groups = [];
+  for (const item of canteen.items) {
+    if (item.role === "packaging") continue;
+    if (!groups.length || groups.at(-1).category !== item.category) groups.push({category: item.category, items: []});
+    groups.at(-1).items.push(item);
+  }
+  const body = groups.map(g => `<div class="group"><div class="cat">${esc(g.category)}</div>${g.items.map(menuRow).join("")}</div>`).join("");
+  return `<div class="canteen" style="--c:${esc(canteen.color || "#a4a4a4")}">
+    <div class="head">${esc(canteen.name)}</div>
+    <div class="scroll"><div class="cols">${body}</div></div>
+    ${timeline(canteen)}
+  </div>`;
+}
+
+function menuRow(item) {
+  const avoided = new Set(prefs().allergens);
+  const excluded = item.allergens.some(a => avoided.has(a.code)) || state.scores[item.id]?.score === 0;
+  const allergens = item.allergens.length
+    ? `<span class="al" title="${esc(item.allergens.map(a => a.name).join(", "))}">${item.allergens.map(a => a.code).join(", ")}</span>` : "";
+  const inCart = state.cart.has(item.id);
+  const classes = [excluded && "no", state.picked.has(item.id) && "pick", inCart && "incart"].filter(Boolean).join(" ");
+  return `<div class="row ${classes}" data-add="${item.id}" title="${inCart ? "Odobrať z košíka" : "Pridať do košíka"}">
+    <span><span class="check">${inCart ? "✓" : ""}</span>${esc(item.name)}${allergens}${aiLine(state.annotations[item.id])}</span>
+    <span class="price">${eur(item.price)}</span></div>`;
+}
+
+/** Riadok s odhadom AI pod jedlom: diéta, bielkoviny, kcal a kto rozhodol o prílohe. */
+function aiLine(a) {
+  if (!a) return "";
+  if (a.status === "unknown") return `<span class="ai unk" title="AI nevrátila platný odhad">neznáme makrá</span>`;
+  const diet = a.is_vegan ? `<b class="veg">vegán</b>` : a.is_vegetarian ? `<b class="veg">vegetariánske</b>` : "";
+  const eligibility = a.is_subsidy_eligible === false ? `<b class="noelig">bez dotácie</b>` : "";
+  const side = a.role === "main" && a.side_src.startsWith("ai")
+    ? ` · <span title="${esc(a.side_reason || "")}">${a.needs_side ? "s prílohou" : "bez prílohy"} (${a.side_src === "ai-fix" ? "AI opravila pravidlo" : "AI"})</span>` : "";
+  const low = a.status === "low";
+  return `<span class="ai ${low ? "low" : ""}" title="Odhad AI · istota ${decimalComma(a.confidence.toFixed(2))}">${diet}${eligibility}`
+    + `~${Math.round(a.protein_g)} g bielkovín · ~${Math.round(a.kcal)} kcal${side}${low ? " · nízka istota" : ""}</span>`;
+}
+
+/** Časová os otváracích hodín ako na pôvodnej stránke; pre dnešok ukazuje, koľko z doby už ubehlo. */
+function timeline(canteen) {
+  const toMinutes = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  const open = toMinutes(canteen.open || "00:00"), close = toMinutes(canteen.close || "00:00");
+  const now = new Date();
+  const isToday = now.toLocaleDateString("sv-SE") === state.date;
+  const current = now.getHours() * 60 + now.getMinutes();
+  let progress = 0, closed = close <= open;
+  if (isToday && !closed) {
+    progress = Math.max(0, Math.min(100, (current - open) / (close - open) * 100));
+    closed = current < open || current >= close;
+  }
+  const middle = closed && (isToday || close <= open)
+    ? `<span class="track"></span><span class="closed">Zatvorené</span><span class="track"></span>`
+    : `<span class="track"><i style="width:${progress}%"></i></span>`;
+  return `<div class="timeline"><span>${canteen.open}</span>${middle}<span>${canteen.close}</span></div>`;
+}

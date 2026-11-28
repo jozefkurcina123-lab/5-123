@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoTácka - jedálne TUKE</title>
+<link rel="stylesheet" href="/static/css/app.css?v=2">
+</head>
+<body>
+<header>
+  <a class="brand" href="#/" id="home" title="Domov">
+    <h1>DoTácka</h1>
+    <p>Vyskladá ti jedlo z jedální TUKE tak, aby si naplno využil dotáciu.</p>
+  </a>
+  <nav class="tabs">
+    <a href="#/" data-page="menu">Jedálny lístok</a>
+    <a href="#/odporucanie" data-page="ai">AI odporúčanie</a>
+    <a href="#/report" data-page="report">Mesačný report</a>
+  </nav>
+  <div class="user-bar" id="userBar">
+    <span id="userName" hidden></span>
+    <button type="button" id="logoutBtn" class="btn-ghost" hidden>Odhlásiť</button>
+    <button type="button" id="loginBtn" class="btn-ghost">Prihlásiť sa</button>
+  </div>
+</header>
+<div class="auth-gate" id="authGate" hidden>
+  <div class="auth-card panel">
+    <div class="auth-head">
+      <div class="seg" id="authTabs">
+        <button type="button" data-v="login" class="on">Prihlásenie</button>
+        <button type="button" data-v="register">Registrácia</button>
+      </div>
+      <button type="button" class="del" id="authClose" title="Zavrieť">×</button>
+    </div>
+    <form id="authForm" autocomplete="on">
+      <div id="authNameWrap" hidden>
+        <label for="authName">Meno</label>
+        <input type="text" id="authName" name="name" maxlength="60" placeholder="Ján Novák" autocomplete="name">
+      </div>
+      <label for="authEmail">E-mail</label>
+      <input type="email" id="authEmail" name="email" maxlength="254" required placeholder="jan@tuke.sk" autocomplete="email">
+      <label for="authPass">Heslo</label>
+      <input type="password" id="authPass" name="password" required minlength="8" placeholder="min. 8 znakov" autocomplete="current-password">
+      <div class="err" id="authErr" hidden></div>
+      <button type="submit" class="go" id="authSubmit">Prihlásiť sa</button>
+    </form>
+  </div>
+</div>
+<div class="banner" id="banner" hidden></div>
+<div class="daybar" id="daybar">
+  <div class="days" id="days"><span class="hint">Načítavam…</span></div>
+  <div class="status"><div class="hint" id="dataStatus"></div><div class="hint" id="annStatus"></div></div>
+</div>
+
+<main id="page">
+  <aside>
+    <div class="panel" id="cartPanel"></div>
+    <div class="panel">
+      <label for="craving" style="margin-top:0">Na čo máš dnes chuť?</label>
+      <textarea id="craving" placeholder="napr. niečo ľahké s kuracím, alebo poriadne sa najesť"></textarea>
+      <div class="chips" id="chips"></div>
+
+      <label for="canteen">Jedáleň</label>
+      <select id="canteen"><option value="">Všetky otvorené</option></select>
+
+      <label>Stupeň dotácie</label>
+      <div class="seg" id="tier">
+        <button data-v="auto" class="on">Porovnať</button>
+        <button data-v="1">4,20 € → -2,40</button>
+        <button data-v="2">8,40 € → -4,80</button>
+      </div>
+
+      <button class="go" id="go">Vyskladaj mi jedlo</button>
+    </div>
+
+    <div class="panel">
+      <details id="prefsBox" open>
+        <summary>Preferencie profilu</summary>
+        <form id="prefsForm" autocomplete="off">
+          <label>Diéta</label>
+          <div class="seg" id="diet">
+            <button type="button" data-v="maso">Všetko</button>
+            <button type="button" data-v="vegetarian">Vegetarián</button>
+            <button type="button" data-v="vegan">Vegán</button>
+          </div>
+          <div class="grid2">
+            <div><label for="minProtein">Min. bielkoviny / deň</label><div class="unit"><input type="number" id="minProtein" name="min_protein_g" min="0" step="5" placeholder="0"><span>g</span></div></div>
+            <div><label for="maxBudget">Max. rozpočet / deň</label><div class="unit"><input type="number" id="maxBudget" name="max_budget" min="0" step="0.1" placeholder="bez limitu"><span>€</span></div></div>
+            <div><label for="kcal">Cieľ kalórií</label><div class="unit"><input type="number" id="kcal" name="kcal_target" min="0" step="50" placeholder="0"><span>kcal</span></div></div>
+          </div>
+          <label>Vynechať</label>
+          <div class="checks">
+            <label><input type="checkbox" name="skip" value="polievky"> polievky</label>
+            <label><input type="checkbox" name="skip" value="dezerty"> dezerty</label>
+            <label><input type="checkbox" name="skip" value="šaláty"> šaláty</label>
+            <label><input type="checkbox" name="one_meal_only"> všetko v jednom jedle</label>
+          </div>
+          <label for="dislikes">Čo nemám rád (AI to zohľadní)</label>
+          <textarea id="dislikes" name="dislikes" placeholder="napr. brokolica, bravčové, pikantné"></textarea>
+          <label>Alergény, ktoré vylúčiť</label>
+          <div class="allergens" id="allergens"></div>
+          <div class="hint" id="prefsSaved">Ukladá sa do profilu.</div>
+        </form>
+      </details>
+    </div>
+  </aside>
+
+  <section>
+    <div id="view-menu"><div class="canteens" id="menu"></div></div>
+    <div id="view-ai" hidden><div id="result"></div></div>
+    <div id="view-report" hidden><div id="report"></div></div>
+  </section>
+</main>
+
+<script type="module" src="/static/js/main.js?v=2"></script>
+</body>
+</html>

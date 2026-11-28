@@ -1,0 +1,168 @@
+// AI odporúčanie: formulár (chuť, jedáleň, stupeň dotácie) a kartičky top 3 návrhov s panelom "Prečo?".
+
+import {api} from "../api.js";
+import {EVENTS, emit, prefs, state} from "../state.js";
+import {$, decimalComma, esc, eur, selectSegment, spinner, store} from "../util.js";
+import {fillCart} from "./cart.js";
+
+const CHIPS = ["niečo ľahké", "poriadne sa najesť", "kuracie", "bezmäsité", "polievka navyše", "sladké na koniec",
+  "obed aj večera na doma"];
+const TIER_TITLES = {0: "Bez dotácie (rozpočet pod 4,20 €)", 1: "1 jedlo · 1 dotácia 2,40 €", 2: "2 jedlá · 2 dotácie 4,80 €"};
+const SIDE_DECIDED_BY = {rule: "pravidlo (AI súhlasí)", ai: "rozhodla AI", "ai-fix": "AI opravila pravidlo",
+  default: "nikto nevedel, radšej s prílohou"};
+
+export function initRecommend() {
+  $("#chips").innerHTML = CHIPS.map(c => `<button class="chip">${c}</button>`).join("");
+  $("#chips").addEventListener("click", e => {
+    if (!e.target.matches(".chip")) return;
+    const craving = $("#craving");
+    craving.value = (craving.value.trim() ? craving.value.trim() + ", " : "") + e.target.textContent;
+  });
+  $("#tier").addEventListener("click", e => { if (e.target.dataset.v) state.tier = selectSegment($("#tier"), e.target); });
+  $("#craving").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) recommend(); });
+  $("#go").addEventListener("click", recommend);
+  $("#canteen").addEventListener("change", e => store.set("canteen", e.target.value));
+  $("#result").addEventListener("click", e => {
+    const button = e.target.closest(".tocart");
+    if (!button) return;
+    fillCart(state.lastOptions[+button.dataset.opt]);
+    location.hash = "#/";
+  });
+  clearResult();
+}
+
+/** Ponuka jedální pre nový deň (zachová výber, ak jedáleň v ten deň varí). */
+export function fillCanteenSelect() {
+  const selected = $("#canteen").value;
+  $("#canteen").innerHTML = `<option value="">Všetky otvorené</option>` + state.menu.canteens
+    .filter(c => c.items.length).map(c => `<option>${esc(c.name)}</option>`).join("");
+  $("#canteen").value = store.get("canteen", selected);
+}
+
+export function clearResult() {
+  state.scores = {};
+  state.picked = new Set();
+  $("#result").innerHTML = `<div class="empty">Zatiaľ žiadne odporúčanie. Vľavo napíš, na čo máš chuť, a stlač <b>Vyskladaj mi jedlo</b>.</div>`;
+}
+
+async function recommend() {
+  const button = $("#go");
+  button.disabled = true;
+  button.innerHTML = spinner("AI vyberá…");
+  $("#result").innerHTML = `<div class="empty">${spinner("Hodnotím jedlá podľa tvojej chuti a skladám kombinácie…")}</div>`;
+  try {
+    const d = await api.recommend({date: state.date, canteen: $("#canteen").value || null, craving: $("#craving").value,
+                                   tier: state.tier, prefs: state.profile ? undefined : prefs()});
+    state.scores = d.scores;
+    state.picked = new Set((d.options[0]?.items || []).map(i => i.id));
+    renderResult(d);
+    emit(EVENTS.RECOMMENDED);
+  } catch (e) {
+    $("#result").innerHTML = `<div class="empty err">Chyba: ${esc(e.message)}</div>`;
+  } finally {
+    if (location.hash !== "#/odporucanie") location.hash = "#/odporucanie";
+    button.disabled = false;
+    button.textContent = "Vyskladaj mi jedlo";
+  }
+}
+
+function renderResult(d) {
+  state.lastOptions = d.options;
+  if (!d.options.length) {
+    $("#result").innerHTML = `<div class="empty">Nenašiel som kombináciu, ktorá by dosiahla dotáciu a sedela s tvojimi preferenciami.</div>`;
+    return;
+  }
+  // sekcie podľa stupňa dotácie; v každej 3 víťazi rôznych kritérií
+  const sections = [0, 1, 2].map(tier => {
+    const cards = d.options.map((o, i) => [o, i]).filter(([o]) => o.tier === tier);
+    return cards.length ? `<h3 class="tier-h">${TIER_TITLES[tier]}</h3><div class="opts">${cards.map(([o, i]) => optionCard(o, i)).join("")}</div>` : "";
+  }).join("");
+  $("#result").innerHTML = `
+    ${(d.notices || []).map(n => `<div class="warn warn">${esc(n)}</div>`).join("")}
+    ${d.explanation ? `<div class="explain"><b>K návrhu „${esc(d.options[d.explained_index]?.criterion?.label || "")}“</b>${esc(d.explanation)}</div>` : ""}
+    ${sections}
+    <div class="hint" style="margin-top:8px">${d.seconds} s · ceny, prílohy a dotáciu počíta optimalizátor, AI len zohľadňuje tvoje preferencie.</div>`;
+}
+
+function optionCard(o, index) {
+  const scale = o.threshold + 3;
+  const criterion = o.criterion || {key: "", label: "", detail: ""};
+  const meals = o.meals.map((meal, k) => mealBlock(o.meals.length > 1 ? `${k + 1}. jedlo` : "Jedlo", meal, sideNote(meal))).join("")
+    + mealBlock("Navyše", o.extras);
+  const n = o.nutrition;
+  return `<article class="opt crit-${criterion.key}">
+    <div class="crit"><b>${esc(criterion.label)}</b><span>${esc(criterion.detail)}</span></div>
+    <div class="top">
+      <div><div class="where">${esc(o.canteen)}</div><div class="hours">otvorené ${o.open}-${o.close}</div></div>
+      <span class="badge t${o.tier}">${o.tier === 0 ? "bez dotácie" : `prah ${eur(o.threshold)}`}</span>
+    </div>
+    <div class="meals">${meals}</div>
+    <div class="nutri" title="Odhad AI · najnižšia istota v kombinácii ${decimalComma(n.confidence)}">Odhad AI: ~${n.protein_g} g bielkovín · ~${n.kcal} kcal${n.unknown_items ? ` · ${n.unknown_items} položiek bez odhadu` : ""}</div>
+    <div class="bar" title="Nákup vs. prah dotácie"><i style="width:${Math.min(100, o.total / scale * 100)}%"></i><s style="left:${o.threshold / scale * 100}%"></s></div>
+    <div class="sum">
+      <span class="muted">Spolu</span><span class="price">${eur(o.total)}</span>
+      <span class="muted">Dotácia</span><span class="price">-${eur(o.refund)}</span>
+      <span class="muted">Nad prahom</span><span class="price">${eur(o.overshoot)}</span>
+      <span><b>Zaplatíš</b></span><span class="price pay">${eur(o.pay)}</span>
+    </div>
+    ${whyPanel(o)}
+    <button class="tocart" data-opt="${index}">Vložiť do košíka</button>
+  </article>`;
+}
+
+function mealBlock(title, items, note = "") {
+  if (!items.length) return "";
+  const rows = items.map(it => `<li><span>${esc(it.name)}</span><span class="price">${eur(it.price)}</span></li>`).join("");
+  return `<div class="meal"><div class="meal-h">${title}</div><ul>${rows}</ul>${note}</div>`;
+}
+
+/** Ak o prílohe nerozhodlo samotné pravidlo, povieme kto a prečo. */
+function sideNote(meal) {
+  const main = meal[0];
+  if (!main || main.role !== "main" || main.side_src === "rule") return "";
+  const what = main.needs_side ? "s prílohou" : "bez prílohy";
+  const why = main.side_reason ? `: ${esc(main.side_reason)}` : "";
+  if (main.side_src === "ai-fix") return `<div class="side-note">AI opravila pravidlo, ${what}${why}</div>`;
+  if (main.side_src === "ai") return `<div class="side-note">Pravidlo nevedelo, AI rozhodla ${what}${why}</div>`;
+  return `<div class="side-note">Nevedelo pravidlo ani AI, preto radšej s prílohou.</div>`;
+}
+
+// --- panel "Prečo tento výber?": každý údaj s pôvodom Merané / Odhad AI / Simulácia (spec kap. 7)
+
+const SOURCE = {
+  measured: `<span class="src m" title="Cena z webu jedalen.tuke.sk">Merané</span>`,
+  ai: confidence => `<span class="src a" title="Odhad AI">Odhad AI${confidence != null ? ` · istota ${decimalComma(confidence)}` : ""}</span>`,
+  simulated: `<span class="src s" title="Vypočítané podľa tabuľky dotácií TUKE">Simulácia</span>`,
+};
+
+function whyPanel(o) {
+  const w = o.why;
+  const when = new Date(w.prices.scraped_at).toLocaleString("sk-SK", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"});
+  const prices = w.prices.items.map(p => `<li>${p.qty > 1 ? p.qty + "× " : ""}${esc(p.name)} <span class="price">${eur(p.price * p.qty)}</span></li>`).join("");
+  const next = w.next ? `<p>Do ďalšej dotácie (${eur(w.next.threshold)}) chýba <b>${eur(w.next.missing)}</b>${w.next.tip
+    ? ` - dorovná to napr. ${esc(w.next.tip.name)} za ${eur(w.next.tip.price)} (+2,40 € dotácia).` : "."}</p>` : "";
+  const rejected = w.rejected.length ? `<h4>Zamietnuté alternatívy</h4><ul>${w.rejected.map(r =>
+    `<li>${esc(r.name)} <span class="price">${eur(r.price)}</span><br><small>${esc(r.reason)}</small></li>`).join("")}</ul>` : "";
+  return `<details class="why"><summary>Prečo tento výber?</summary>
+    <div class="labels"><span class="src d">Návrh</span>${SOURCE.simulated}${SOURCE.ai(w.estimate_confidence)}<span class="src s">Dotácia očakávaná</span></div>
+    <h4>Ceny ${SOURCE.measured}</h4>
+    <p class="muted">${w.prices.source === "live" ? "Načítané live" : "Z uloženej kópie"} z jedalen.tuke.sk, ${when}.</p>
+    <ul>${prices}</ul>
+    <h4>Výpočet dotácie ${SOURCE.simulated}</h4>
+    <p>Denný súčet <b>${eur(w.calc.total)}</b> patrí do pásma <b>${w.calc.range}</b> → ${w.calc.count} ${w.calc.count === 1 ? "dotácia" : "dotácie"}.<br>
+    Vzorec: počet dotácií × 2,40 € = <b>${w.calc.formula}</b>. Pripíše sa po polnočnom reporte.</p>
+    ${next}
+    <h4>Prílohy</h4><ul>${w.sides.map(sideExplanation).join("")}</ul>
+    <h4>Makrá ${SOURCE.ai(w.estimate_confidence)}</h4>
+    <p>~${o.nutrition.protein_g} g bielkovín, ~${o.nutrition.kcal} kcal. AI odhad z názvu a gramáže, nie meranie.</p>
+    ${rejected}
+  </details>`;
+}
+
+function sideExplanation(s) {
+  const who = SIDE_DECIDED_BY[s.src] || s.src;
+  const reason = s.reason ? ` - ${esc(s.reason)}` : "";
+  return s.side
+    ? `<li><b>${esc(s.main)}</b> + ${esc(s.side)} · párovanie ${s.pair_score}/10 ${SOURCE.ai()}<br><small>príloha nutná: ${who}${reason}</small></li>`
+    : `<li><b>${esc(s.main)}</b> bez prílohy<br><small>${who}${reason}</small></li>`;
+}

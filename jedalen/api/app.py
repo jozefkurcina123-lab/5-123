@@ -1,0 +1,67 @@
+"""FastAPI aplikácia: routery, statické súbory a mapovanie doménových chýb na HTTP."""
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from database import DatabaseUnavailable
+
+from ..ai.client import LLMError
+from ..auth.service import (
+    EmailAlreadyRegistered,
+    InvalidCredentials,
+    InvalidInput,
+    NotAuthenticated,
+    TooManyAttempts,
+)
+from ..container import Container
+from ..menu import MenuUnavailable
+from ..services.cart import EmptyCart
+from ..services.recommend import NoMenu
+from .routes import build_router
+
+ERROR_STATUS = {
+    MenuUnavailable: 502, LLMError: 502, NoMenu: 404, EmptyCart: 400, PermissionError: 403,
+    NotAuthenticated: 401, InvalidCredentials: 401, InvalidInput: 422, EmailAlreadyRegistered: 409,
+    TooManyAttempts: 429, DatabaseUnavailable: 503,
+}
+
+
+def create_app(container: Container) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        yield
+        container.db.close()
+
+    app = FastAPI(title="DoTácka", lifespan=lifespan)
+
+    @app.middleware("http")
+    async def no_stale_static(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    app.include_router(build_router(container))
+    app.mount("/static", StaticFiles(directory=container.settings.static_dir), name="static")
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz():
+        return JSONResponse({"ok": container.db.ping()}, status_code=200 if container.db.ping() else 503)
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(container.settings.static_dir / "index.html")
+
+    for error, status in ERROR_STATUS.items():
+        app.add_exception_handler(error, _handler(status))
+    return app
+
+
+def _handler(status: int):
+    async def handle(_: Request, exc: Exception):
+        return JSONResponse({"detail": str(exc)}, status_code=status)
+    return handle

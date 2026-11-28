@@ -1,0 +1,62 @@
+"""Zostavenie aplikácie: jediné miesto, kde sa vytvárajú konkrétne závislosti (Dependency Inversion)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from database import (
+    Database,
+    LedgerRepository,
+    ProfileRepository,
+    SessionRepository,
+    UserRepository,
+    seed_demo_data,
+)
+
+from .ai.annotator import MenuAnnotator
+from .ai.cache import JsonFileCache
+from .ai.client import LLMClient
+from .ai.pairing import PairingScorer
+from .ai.preferences import PreferenceMatcher
+from .ai.sides import SideChecker
+from .auth.service import AuthService
+from .auth.throttle import LoginThrottle
+from .config import Settings
+from .menu.service import MenuFileCache, MenuService
+from .services.cart import CartService, PurchaseService
+from .services.recommend import RecommendService
+from .services.report import ReportService
+
+
+@dataclass
+class Container:
+    settings: Settings
+    db: Database
+    menus: MenuService
+    annotator: MenuAnnotator
+    pairing: PairingScorer
+    auth: AuthService
+    preferences: ProfileRepository
+    ledger: LedgerRepository
+    cart: CartService
+    purchases: PurchaseService
+    recommender: RecommendService
+    reports: ReportService
+
+
+def build_container(settings: Settings) -> Container:
+    data = settings.data_dir
+    llm = LLMClient(settings.llm_base_url, settings.llm_api_key, settings.model, settings.reasoning_effort)
+    menus = MenuService(settings.menu_base_url, MenuFileCache(data / "menu_cache.json"))
+    annotator = MenuAnnotator(llm, JsonFileCache(data / "annotations_cache_v2.json"),
+                              SideChecker(llm, JsonFileCache(data / "side_check_cache.json")))
+    pairing = PairingScorer(llm, JsonFileCache(data / "pairing_cache.json"))
+    db = Database(settings.database_url, seeder=seed_demo_data if settings.demo_mode else None)
+    preferences, ledger = ProfileRepository(db), LedgerRepository(db)
+    auth = AuthService(UserRepository(db), SessionRepository(db), LoginThrottle(), settings.session_days)
+    cart = CartService(menus, annotator, ledger)
+    return Container(
+        settings=settings, db=db, menus=menus, annotator=annotator, pairing=pairing, auth=auth,
+        preferences=preferences, ledger=ledger, cart=cart, purchases=PurchaseService(cart, ledger),
+        recommender=RecommendService(menus, annotator, pairing, PreferenceMatcher(llm), preferences, ledger),
+        reports=ReportService(ledger),
+    )

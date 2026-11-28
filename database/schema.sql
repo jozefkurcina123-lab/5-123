@@ -8,10 +8,21 @@ CREATE TABLE IF NOT EXISTS schema_meta (
 );
 
 CREATE TABLE IF NOT EXISTS "user" (
-    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name        TEXT NOT NULL,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    email         TEXT,
+    name          TEXT NOT NULL,
+    password_hash TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS user_email_key ON "user" (lower(email)) WHERE email IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS user_session (
+    token_hash TEXT PRIMARY KEY,                     -- SHA-256 tokenu z cookie, samotný token sa neukladá
+    user_id    BIGINT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS user_session_user_idx ON user_session(user_id);
 
 CREATE TABLE IF NOT EXISTS preferences (
     user_id           BIGINT PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,

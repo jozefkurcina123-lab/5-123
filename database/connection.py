@@ -14,7 +14,7 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 log = logging.getLogger(__name__)
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 3  # 1-2 = pôvodná SQLite schéma, 3 = PostgreSQL
+SCHEMA_VERSION = 4  # 1-2 = pôvodná SQLite schéma, 3 = PostgreSQL, 4 = účty a relácie (email, password_hash, user_session)
 INIT_LOCK_ID = 727_001  # pg_advisory_xact_lock: dva procesy naraz neinicializujú/neseedujú dvakrát
 
 Seeder = Callable[[psycopg.Connection], None]
@@ -53,6 +53,14 @@ class Database:
 
     def close(self) -> None:
         self._pool.close()
+
+    def ping(self) -> bool:
+        try:
+            with self.connect() as con:
+                con.execute("SELECT 1")
+            return True
+        except (psycopg.Error, DatabaseUnavailable):
+            return False
 
     def _ensure_ready(self) -> None:
         if self._initialized:
