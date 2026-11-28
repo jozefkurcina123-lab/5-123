@@ -1,8 +1,8 @@
 // Voliteľné prihlásenie/registrácia, profilové menu v hlavičke, stránka Môj profil a formulár preferencií.
 
 import {api} from "../api.js";
-import {EVENTS, emit, state} from "../state.js";
-import {$, $$, esc, selectSegment, store} from "../util.js";
+import {EVENTS, emit, prefs, state} from "../state.js";
+import {$, $$, esc, selectSegment, store, syncMulti} from "../util.js";
 import {migrateGuestCart} from "./cart.js";
 
 const ALLERGENS = ["Obilniny (lepok)", "Kôrovce", "Vajcia", "Ryby", "Arašidy", "Sója", "Mlieko", "Orechy", "Zeler",
@@ -10,8 +10,17 @@ const ALLERGENS = ["Obilniny (lepok)", "Kôrovce", "Vajcia", "Ryby", "Arašidy",
 const SAVE_DELAY_MS = 400;
 const DEFAULT_PREFS = {
   diet: "maso", dislikes: "", min_protein_g: 0, max_budget: null,
-  skip_types: [], one_meal_only: false, allergens: [], kcal_target: 0,
+  skip_types: [], one_meal_only: false, allergens: [], kcal_target: 0, preferred_canteens: [],
 };
+
+/** Checkboxy obľúbených jedální: všetky jedálne z lístka (aj keď dnes nevaria) + uložené, ktoré v ňom nie sú. */
+export function renderPreferredCanteens(saved = prefs().preferred_canteens || []) {
+  const names = [...new Set([...(state.menu?.canteens || []).map(c => c.name), ...saved])];
+  $("#prefCanteens").innerHTML = names.map(name =>
+    `<label><input type="checkbox" name="pref_canteen" value="${esc(name)}"${saved.includes(name) ? " checked" : ""}> ${esc(name)}</label>`
+  ).join("");
+  syncMulti($("#prefCanteens").closest("details"));
+}
 
 let authMode = "login";
 
@@ -322,6 +331,7 @@ function fillForm(p) {
   $$('[name="skip"]').forEach(c => c.checked = p.skip_types.includes(c.value));
   $('[name="one_meal_only"]').checked = p.one_meal_only;
   $$('[name="allergen"]').forEach(c => c.checked = p.allergens.includes(+c.value));
+  renderPreferredCanteens(p.preferred_canteens || []);
 }
 
 function readForm() {
@@ -335,6 +345,7 @@ function readForm() {
     skip_types: $$('[name="skip"]:checked').map(c => c.value),
     one_meal_only: $('[name="one_meal_only"]').checked,
     allergens: $$('[name="allergen"]:checked').map(c => +c.value),
+    preferred_canteens: $$('[name="pref_canteen"]:checked').map(c => c.value),
   };
 }
 

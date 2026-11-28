@@ -14,7 +14,12 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 log = logging.getLogger(__name__)
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
-SCHEMA_VERSION = 5  # 1-2 = pôvodná SQLite schéma, 3 = PostgreSQL, 4 = účty a relácie, 5 = avatar_url
+SCHEMA_VERSION = 6  # 1-2 = pôvodná SQLite schéma, 3 = PostgreSQL, 4 = účty a relácie, 5 = avatar_url,
+                    # 6 = preferences.preferred_canteens
+# bezpečné migrácie bez straty dát: verzia -> SQL, ktoré ju posunie o 1 vyššie
+MIGRATIONS = {
+    5: "ALTER TABLE preferences ADD COLUMN IF NOT EXISTS preferred_canteens JSONB NOT NULL DEFAULT '[]'",
+}
 INIT_LOCK_ID = 727_001  # pg_advisory_xact_lock: dva procesy naraz neinicializujú/neseedujú dvakrát
 
 Seeder = Callable[[psycopg.Connection], None]
@@ -81,6 +86,11 @@ class Database:
         # verziu overíme PRED spustením schema.sql: nová schéma nad starými tabuľkami by padla
         # na chýbajúcom stĺpci (napr. index na "user".email) a namiesto jasnej správy by bola HTTP 500
         found = self._stored_version(con)
+        while found in MIGRATIONS:
+            con.execute(MIGRATIONS[found])
+            found += 1
+            con.execute("UPDATE schema_meta SET version = %s", (found,))
+            log.info("database schema migrated to v%s", found)
         if found is not None and found != SCHEMA_VERSION:
             raise SchemaMismatch(
                 f"Databáza má schému v{found or '?'}, aplikácia potrebuje v{SCHEMA_VERSION}. "

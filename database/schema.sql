@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS preferences (
     skip_types        JSONB NOT NULL DEFAULT '[]',       -- ["polievky", ...] (rozšírenie)
     one_meal_only     BOOLEAN NOT NULL DEFAULT false,
     allergens         JSONB NOT NULL DEFAULT '[]',       -- EU kódy alergénov [1, 7]
-    kcal_target       INTEGER NOT NULL DEFAULT 0
+    kcal_target       INTEGER NOT NULL DEFAULT 0,
+    preferred_canteens JSONB NOT NULL DEFAULT '[]'       -- (+) názvy obľúbených jedální
 );
 
 CREATE TABLE IF NOT EXISTS basket (

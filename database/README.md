@@ -96,6 +96,7 @@ Stĺpce označené **(+)** nie sú v spec kap. 10, sú to rozšírenia. Všetky 
 | one_meal_only | BOOLEAN | „všetko v jednom jedle“ |
 | allergens | JSONB | EU kódy alergénov, napr. `[1, 7]` |
 | kcal_target | INTEGER | mäkký cieľ |
+| preferred_canteens **(+)** | JSONB | názvy obľúbených jedální; odporúčanie z nich ukáže návrhy ako prvé |
 
 ### `menu_snapshot` — každé načítanie lístka
 | stĺpec | typ | popis |
@@ -186,3 +187,6 @@ migráciu (`ALTER TABLE ...`) a potom zvýšiť verziu v `schema_meta`.
 | 1 | SQLite: `user`, `preferences`, `basket`, `ledger`; peniaze ako REAL |
 | 2 | SQLite: + `menu_snapshot`, `dish`; peniaze ako celé centy; foreign keys; kód v `database/` |
 | 3 | **PostgreSQL 17** v Dockeri: natívne typy (DATE, TIMESTAMPTZ, BOOLEAN, JSONB, IDENTITY), `schema_meta`, pool spojení, 503 pri výpadku DB |
+| 4 | účty a relácie |
+| 5 | `"user".avatar_url` |
+| 6 | `preferences.preferred_canteens`; databáza v5 sa zmigruje automaticky (`MIGRATIONS` v `connection.py`) |

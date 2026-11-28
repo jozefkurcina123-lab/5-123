@@ -18,6 +18,7 @@ export function renderPrefsSummary() {
     p.one_meal_only ? "1 jedlo" : "",
     p.allergens?.length ? `bez ${p.allergens.length} alergénov` : "",
     p.dislikes?.trim() ? "+ čo nemáš rád" : "",
+    p.preferred_canteens?.length ? `obľúbené jedálne: ${p.preferred_canteens.length}` : "",
   ].filter(Boolean);
   const who = state.profile ? "Tvoj profil" : "Preferencie";
   $("#prefsSummary").innerHTML = `<span><b>${who}:</b> ${parts.length ? parts.join(" · ") : "bez obmedzení"}</span>`
