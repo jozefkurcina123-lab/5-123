@@ -14,7 +14,7 @@ import httpx
 from .parser import StructureChanged, parse_menu
 
 log = logging.getLogger(__name__)
-MEMORY_TTL_S = 60
+MEMORY_TTL_S = 60  # predvolený deň obnovuje MenuPrefetcher.refresh_forever každú minútu
 
 
 class MenuUnavailable(Exception):
@@ -62,14 +62,16 @@ class MenuService:
         self.offline = False  # demo: simulovaný výpadok webu jedálne
         self._memory: dict[str, tuple[float, dict]] = {}
 
-    def get(self, date: str | None = None) -> dict:
-        """Lístok pre deň (None = predvolený deň webu). Vracia kópiu, ktorú volajúci smie upravovať."""
-        return copy.deepcopy(self._load(date))
+    def get(self, date: str | None = None, fresh: bool = False) -> dict:
+        """Lístok pre deň (None = predvolený deň webu). Vracia kópiu, ktorú volajúci smie upravovať.
 
-    def _load(self, date: str | None) -> dict:
+        fresh=True preskočí pamäťovú cache (pravidelná obnova); výpadok webu má rovnaký fallback ako vždy."""
+        return copy.deepcopy(self._load(date, fresh))
+
+    def _load(self, date: str | None, fresh: bool = False) -> dict:
         key = date or "today"
         hit = self._memory.get(key)
-        if hit and time.time() - hit[0] < MEMORY_TTL_S and not self.offline:
+        if hit and not fresh and time.time() - hit[0] < MEMORY_TTL_S and not self.offline:
             return hit[1]
         try:
             data = self._fetch_live(date)

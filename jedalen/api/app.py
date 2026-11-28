@@ -37,11 +37,14 @@ def create_app(container: Container) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         # lístok + AI anotácie sa pripravia na pozadí, aby prvé otvorenie dňa nečakalo na AI
-        prefetch = asyncio.create_task(container.prefetcher.run_forever())
+        tasks = [asyncio.create_task(container.prefetcher.run_forever())]
+        if container.settings.menu_refresh_seconds > 0:  # ponuka (vypredané jedlá, ceny) aktuálna každú minútu
+            tasks.append(asyncio.create_task(container.prefetcher.refresh_forever(container.settings.menu_refresh_seconds)))
         yield
-        prefetch.cancel()
-        with suppress(asyncio.CancelledError):
-            await prefetch
+        for task in tasks:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
         container.db.close()
 
     app = FastAPI(title="DoTácka", lifespan=lifespan)
