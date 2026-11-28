@@ -103,6 +103,18 @@ def test_only_own_manual_entry_can_be_corrected(db, uid):
     assert [(e["id"], e["amount"]) for e in day["entries"]] == [(seed_id, 4.20), (manual_id, 4.10)]
 
 
+def test_eaten_lists_confirmed_basket_items_only(db, uid):
+    repo = LedgerRepository(db)
+    line = lambda name, qty=1: {"name": name, "qty": qty, "canteen": "J7", "eligible": True, "line_total": 1.0}
+    repo.add_purchase(uid, "2026-12-01", [line("Rizoto"), line("Puding", 2)], 4.30, 1, 2.40)
+    repo.add_purchase(uid, "2026-12-03", [line("Mimo rozsahu")], 1.0, 0, 0)
+    deleted = repo.add_purchase(uid, "2026-12-02", [line("Zmazané")], 1.0, 0, 0)
+    with db.connect() as con:
+        con.execute("DELETE FROM ledger WHERE basket_id=%s", (deleted,))  # používateľ nákup zmazal
+    assert repo.eaten(uid, "2026-12-01", "2026-12-02") == [
+        {"date": "2026-12-01", "name": "Rizoto", "qty": 1}, {"date": "2026-12-01", "name": "Puding", "qty": 2}]
+
+
 def test_seed_entries_cannot_be_deleted(db, uid):
     with db.connect() as con:
         seed_id = con.execute("INSERT INTO ledger(user_id, date, amount_cents, source) "

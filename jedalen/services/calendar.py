@@ -146,7 +146,8 @@ def suggestion_event(uid: int, day: str, option: dict, menu: dict, notices: list
         lines.append(f'Započítané dnešné nákupy z evidencie: {eur(option["base"])}.')
     nutrition = option.get("nutrition") or {}
     if nutrition.get("protein_g"):
-        lines.append(f'Odhad AI: ~{round(nutrition["protein_g"])} g bielkovín, ~{round(nutrition.get("kcal", 0))} kcal.')
+        lines.append(f'Odhad AI: ~{round(nutrition.get("kcal", 0))} kcal · bielkoviny {round(nutrition["protein_g"])} g'
+                     f' · sacharidy {round(nutrition.get("carbs_g", 0))} g · tuky {round(nutrition.get("fat_g", 0))} g.')
     if explanation:
         lines += ["", explanation]
     lines += [""] + notices

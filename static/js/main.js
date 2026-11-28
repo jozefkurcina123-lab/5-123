@@ -6,6 +6,7 @@ import {initCalendar, renderCalendar} from "./views/calendar.js";
 import {initCart, loadCartForDay, updateCart} from "./views/cart.js";
 import {initMenu, loadMenu, renderMenu} from "./views/menu.js";
 import {initMobile} from "./views/mobile.js";
+import {loadNutrition, renderNutrition} from "./views/nutrition.js";
 import {initAuth, renderProfilePage} from "./views/profile.js";
 import {loadReport} from "./views/report.js";
 import {clearResult, fillCanteenSelect, initRecommend} from "./views/recommend.js";
@@ -42,13 +43,14 @@ function goHome(e) {
 // --- kto na čo reaguje
 on(EVENTS.MENU_LOADED, () => {
   loadCartForDay();
+  loadNutrition();
   fillCanteenSelect();
   clearResult();  // odporúčanie patrí k inému dňu
   renderMenu();
   updateCart();
 });
-on(EVENTS.CART_CHANGED, () => { renderMenu(); updateCart(); });
-on(EVENTS.PREFS_CHANGED, () => { renderMenu(); updateCart(); renderPrefsSummary(); });
+on(EVENTS.CART_CHANGED, () => { renderMenu(); updateCart(); renderNutrition(); });
+on(EVENTS.PREFS_CHANGED, () => { renderMenu(); updateCart(); renderPrefsSummary(); renderNutrition(); });
 on(EVENTS.PROFILE_SELECTED, () => {
   loadCartForDay();
   clearResult();
@@ -62,9 +64,11 @@ on(EVENTS.PROFILE_SELECTED, () => {
   if (currentPage() === "profile") renderProfilePage();
   renderCalendar();
   renderPrefsSummary();
+  loadNutrition();
 });
-on(EVENTS.PURCHASES_CHANGED, () => { updateCart(); clearResult(); });  // odporúčanie treba prepočítať
-on(EVENTS.RECOMMENDED, renderMenu);  // prečiarknuté vylúčené a zvýraznený najlepší návrh
+on(EVENTS.PURCHASES_CHANGED, () => { updateCart(); clearResult(); loadNutrition(); });  // odporúčanie treba prepočítať
+on(EVENTS.RECOMMENDED, renderMenu);
+on(EVENTS.ANNOTATED, renderNutrition);  // odhad z košíka potrebuje anotácie  // prečiarknuté vylúčené a zvýraznený najlepší návrh
 
 // --- štart
 initMenu();

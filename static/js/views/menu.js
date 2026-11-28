@@ -2,7 +2,7 @@
 
 import {api} from "../api.js";
 import {EVENTS, emit, prefs, state} from "../state.js";
-import {$, decimalComma, esc, eur, spinner} from "../util.js";
+import {$, MACROS_TITLE, decimalComma, esc, eur, macros, spinner} from "../util.js";
 import {toggleInCart} from "./cart.js";
 
 export function initMenu() {
@@ -67,9 +67,10 @@ async function loadAnnotations(date) {
     if (date !== state.date) return;  // medzitým prepnutý deň
     state.annotations = d.items;
     const unknown = Object.values(d.items).filter(a => a.status === "unknown").length;
-    $("#annStatus").textContent = "kcal a bielkoviny: odhad AI"
+    $("#annStatus").textContent = "výživové hodnoty: odhad AI"
       + (unknown ? ` · ${unknown} bez odhadu` : "");
     renderMenu();
+    emit(EVENTS.ANNOTATED);
   } catch (e) {
     if (date === state.date) $("#annStatus").innerHTML = `<span class="err">AI anotácia zlyhala: ${esc(e.message)}</span>`;
   }
@@ -141,8 +142,8 @@ function aiLine(a) {
   const side = a.role === "main" && a.side_src.startsWith("ai")
     ? ` · <span title="${esc(a.side_reason || "")}">${a.needs_side ? "s prílohou" : "bez prílohy"} (${a.side_src === "ai-fix" ? "AI opravila pravidlo" : "AI"})</span>` : "";
   const low = a.status === "low";
-  return `<span class="ai ${low ? "low" : ""}" title="Odhad AI · istota ${decimalComma(a.confidence.toFixed(2))}">${diet}${eligibility}`
-    + `~${Math.round(a.protein_g)} g bielkovín · ~${Math.round(a.kcal)} kcal${side}${low ? " · nízka istota" : ""}</span>`;
+  return `<span class="ai ${low ? "low" : ""}" title="Odhad AI · istota ${decimalComma(a.confidence.toFixed(2))} · ${MACROS_TITLE}">${diet}${eligibility}`
+    + `~${Math.round(a.kcal)} kcal · ${macros(a)}${side}${low ? " · nízka istota" : ""}</span>`;
 }
 
 /** Časová os otváracích hodín ako na pôvodnej stránke; pre dnešok ukazuje, koľko z doby už ubehlo. */

@@ -30,3 +30,9 @@ export const store = {
   },
   set: (key, value) => localStorage.setItem("dotacka:" + key, JSON.stringify(value)),
 };
+
+/** Makrá skrátene ako na obaloch v SK: „B 14 · S 90 · T 22 g“ (bielkoviny · sacharidy · tuky). */
+export const macros = a => a.carbs_g == null
+  ? `${Math.round(a.protein_g)} g bielkovín`  // staršia cache bez sacharidov a tukov
+  : `B ${Math.round(a.protein_g)} · S ${Math.round(a.carbs_g)} · T ${Math.round(a.fat_g)} g`;
+export const MACROS_TITLE = "B = bielkoviny, S = sacharidy, T = tuky (odhad AI na celú porciu)";

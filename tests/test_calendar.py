@@ -26,7 +26,7 @@ MENU = {"date": "2026-11-30", "source": "live", "scraped_at": "2026-11-30T06:30:
 DEMO_OPTION = {
     "canteen": "Jedáleň Němcovej", "total": 4.30, "refund": 2.40, "pay": 1.90, "subsidies": 1, "base": 0.0,
     "items": [{"name": "Zeleninové rizoto", "qty": 1}, {"name": "Ovocný šalát", "qty": 1}],
-    "nutrition": {"protein_g": 21.4, "kcal": 640},
+    "nutrition": {"protein_g": 21.4, "carbs_g": 88, "fat_g": 22, "kcal": 640},
 }
 
 
@@ -84,7 +84,7 @@ def test_demo_scenario_event():
     assert event.summary == "Obed: Zeleninové rizoto, Ovocný šalát · zaplatíš 1,90 €"
     assert "Spolu 4,30 € → 1× dotácia, vrátia 2,40 €, zaplatíš 1,90 €." in event.description
     assert "Návrh (Draft)" in event.description and "Merané" in event.description
-    assert "Odhad AI: ~21 g bielkovín" in event.description
+    assert "Odhad AI: ~640 kcal · bielkoviny 21 g · sacharidy 88 g · tuky 22 g." in event.description
     assert event.location == "Jedáleň Němcovej"
 
 
