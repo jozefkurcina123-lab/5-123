@@ -85,7 +85,7 @@ class Database:
             raise SchemaMismatch(
                 f"Databáza má schému v{found or '?'}, aplikácia potrebuje v{SCHEMA_VERSION}. "
                 "Ak sú v nej iba demo dáta: `docker compose down -v` a znova `docker compose up`.")
-        con.execute(SCHEMA_PATH.read_text())
+        con.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
         if found is None:
             con.execute("INSERT INTO schema_meta(version) VALUES (%s)", (SCHEMA_VERSION,))
             log.info("database schema v%s created", SCHEMA_VERSION)

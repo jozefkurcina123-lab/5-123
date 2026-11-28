@@ -131,6 +131,14 @@ def build_router(c: Container) -> APIRouter:
         c.ledger.add_manual(user.id, entry.date, entry.amount, entry.canteen, entry.is_eligible, entry.note)
         return c.ledger.day(user.id, entry.date)
 
+    @api.put("/ledger/{entry_id}")
+    def ledger_update(entry_id: int, entry: LedgerEntry, user: User = Depends(me)):
+        """Oprava ručne zadaného nákupu; vráti prepočítaný denný súčet."""
+        if not c.ledger.update_manual(user.id, entry_id, entry.date, entry.amount, entry.canteen,
+                                      entry.is_eligible, entry.note):
+            raise PermissionError("Upraviť sa dá iba vlastný ručne zadaný nákup.")
+        return c.ledger.day(user.id, entry.date)
+
     @api.delete("/ledger/{entry_id}")
     def ledger_delete(entry_id: int, user: User = Depends(me)):
         return {"ok": c.ledger.delete_for_user(user.id, entry_id)}

@@ -15,6 +15,7 @@ const OUTLETS = ["Bufet TUKE (Letná 9)", "Coffee TUKE (Technicom)", "Libresso, 
 const cartKey = (uid = state.profile?.id) => `cart:${uid || "guest"}:${state.date}`;
 
 export function loadCartForDay() {
+  editing = null;  // úprava patrí k predchádzajúcemu dňu/používateľovi
   if (!state.date) { state.cart = new Map(); return; }
   state.cart = new Map(store.get(cartKey(), []));
 }
@@ -70,11 +71,17 @@ const cartRequest = () => ({
 
 // --- akcie v paneli
 
+/** Rozpracovaná oprava ručného nákupu (predvyplnený formulár). */
+let editing = null;
+
 export function initCart() {
   $("#cartPanel").addEventListener("click", async e => {
-    const target = e.target.closest("[data-q], [data-clear], [data-buy], [data-del], [data-addbuy], [data-open-auth]");
+    const target = e.target.closest("[data-q], [data-clear], [data-buy], [data-del], [data-addbuy], [data-open-auth],"
+      + " [data-edit], [data-cancel-edit]");
     if (!target) return;
     if ("openAuth" in target.dataset) return openAuthModal();
+    if ("cancelEdit" in target.dataset) return cancelEdit();
+    if ("edit" in target.dataset) return startEdit(target.dataset.edit);
     const {q, id, del} = target.dataset;
     if (q) return changeQty(id, Number(q));
     if ("clear" in target.dataset) return clearCart();
@@ -86,7 +93,7 @@ export function initCart() {
         changed();
       } else if (del) {
         await api.deletePurchase(del);
-      } else if (!(await addOutsidePurchase())) {
+      } else if (!(await saveOutsidePurchase())) {
         return;
       }
     } catch (err) {
@@ -96,21 +103,48 @@ export function initCart() {
   });
 }
 
-/** Nákup mimo lístka (napr. káva v bufete) - ráta sa do denného súčtu. */
-async function addOutsidePurchase() {
+/** Nákup mimo lístka (napr. káva v bufete) - ráta sa do denného súčtu; v režime úpravy ho opraví. */
+async function saveOutsidePurchase() {
   const amount = parseFloat($("#buyAmt").value.replace(",", "."));
   if (!(amount > 0)) {
     $("#buyAmt").focus();
     return false;
   }
-  await api.addPurchase({date: state.date, amount, canteen: $("#buyOutlet").value,
-                         note: $("#buyNote").value, is_eligible: $("#buyElig").checked});
+  const body = {date: state.date, amount, canteen: $("#buyOutlet").value,
+                note: $("#buyNote").value, is_eligible: $("#buyElig").checked};
+  if (editing) {
+    await api.updatePurchase(editing.id, body);  // PUT = oprava, nevznikne druhý záznam
+    editing = null;
+  } else {
+    await api.addPurchase(body);
+  }
   return true;
+}
+
+/** Otvorí predvyplnený formulár pre ručný záznam; ukladá sa cez PUT, takže nevznikne druhý záznam. */
+function startEdit(entryId) {
+  const entry = lastDay?.entries.find(e => String(e.id) === String(entryId));
+  if (!entry) return;
+  editing = entry;
+  refreshToday();
+  $("#buyAmt")?.focus();
+}
+
+function cancelEdit() {
+  editing = null;
+  refreshToday();
+}
+
+/** Prekreslí iba blok dnešných nákupov (bez nového volania API). */
+function refreshToday() {
+  const block = $("#cartPanel .today");
+  if (block && lastDay) block.outerHTML = todayPurchases(lastDay);
 }
 
 // --- vykreslenie
 
 let requestSeq = 0;
+let lastDay = null;  // posledný stav dnešných nákupov (pre úpravu bez nového volania API)
 
 export async function updateCart() {
   if (!state.date) return;
@@ -127,7 +161,9 @@ export async function updateCart() {
     cart.missing_ids.forEach(id => state.cart.delete(id));
     store.set(cartKey(), [...state.cart]);
   }
-  const today = todayPurchases(cart.already);
+  lastDay = cart.already;
+  if (editing && !lastDay.entries.some(e => e.id === editing.id)) editing = null;  // záznam medzitým zmizol
+  const today = todayPurchases(lastDay);
   $("#cartPanel").innerHTML = state.cart.size
     ? cartHtml(cart) + today
     : `<h2>Košík</h2><div class="hint">Klikni na jedlo v lístku a uvidíš, koľko ti vrátia.</div>${today}`;
@@ -192,23 +228,34 @@ function gapVariants(gap) {
     <div class="hint" style="margin-top:6px"><b>Variant 2:</b> pridaj a dostaň sa na ${gap.above.band} (${gap.above.subsidies} dotácie)</div>${add}</div>`;
 }
 
-/** Dnešné evidované nákupy (všetky prevádzky) + formulár na nákup mimo lístka. */
+/** Dnešné evidované nákupy (všetky prevádzky) + formulár na nákup mimo lístka / opravu ručného záznamu. */
 function todayPurchases(day) {
   if (!state.profile) {
     return `<div class="today"><div class="hint">Pre ukladanie nákupov a mesačný report sa <button type="button" class="link-btn" data-open-auth>prihlás</button>.</div></div>`;
   }
   const rows = day.entries.map(e => `<li><span class="nm">${esc(e.canteen)}${e.is_eligible ? "" : ` <b class="noelig">bez dotácie</b>`}
       <small>${esc(e.note || "")}${e.source === "seed" ? " · seed" : ""}</small></span><span class="price">${eur(e.amount)}</span>
-      ${e.source !== "seed" ? `<button class="del" data-del="${e.id}" title="Zmazať">×</button>` : "<span></span>"}</li>`).join("");
+      <span class="acts">${e.source === "manual" ? `<button class="edit" data-edit="${e.id}" title="Upraviť">✎</button>` : ""}${
+        e.source !== "seed" ? `<button class="del" data-del="${e.id}" title="Zmazať">×</button>` : ""}</span></li>`).join("");
   return `<div class="today"><h3>Nákupy ${dayMonth(state.date)} <span class="hint">(${day.entries.length ? eur(day.total) : "zatiaľ nič"})</span></h3>
     ${rows ? `<ul class="cart day">${rows}</ul>` : ""}
-    <details class="addbuy"><summary>+ Pridať nákup mimo lístka</summary>
-      <div class="grid2" style="margin-top:6px">
-        <div class="unit"><input type="number" id="buyAmt" min="0.01" step="0.01" placeholder="1,60"><span>€</span></div>
-        <select id="buyOutlet">${OUTLETS.map(o => `<option>${esc(o)}</option>`).join("")}</select>
-      </div>
-      <input type="text" id="buyNote" placeholder="čo (napr. káva)" style="margin-top:6px">
-      <label class="chk"><input type="checkbox" id="buyElig" checked> so zelenou cenovkou (dotovateľné)</label>
-      <button class="buy" data-addbuy>Pridať do dnešných nákupov</button>
-    </details></div>`;
+    ${buyFormHtml()}</div>`;
+}
+
+/** Formulár nákupu mimo lístka; pri úprave je predvyplnený hodnotami ručného záznamu a ukladá cez PUT. */
+function buyFormHtml() {
+  const e = editing;
+  const outlets = e && !OUTLETS.includes(e.canteen) ? [e.canteen, ...OUTLETS] : OUTLETS;
+  const amount = e ? e.amount.toFixed(2) : "";
+  return `<details class="addbuy" ${e ? "open" : ""}>
+    <summary>${e ? "Upraviť nákup" : "+ Pridať nákup mimo lístka"}</summary>
+    <div class="grid2" style="margin-top:6px">
+      <div class="unit"><input type="number" id="buyAmt" min="0.01" step="0.01" placeholder="1,60" value="${amount}"><span>€</span></div>
+      <select id="buyOutlet">${outlets.map(o => `<option${e && o === e.canteen ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>
+    </div>
+    <input type="text" id="buyNote" placeholder="čo (napr. káva)" style="margin-top:6px" value="${e ? esc(e.note || "") : ""}">
+    <label class="chk"><input type="checkbox" id="buyElig" ${!e || e.is_eligible ? "checked" : ""}> so zelenou cenovkou (dotovateľné)</label>
+    <button class="buy" data-addbuy>${e ? "Uložiť opravu" : "Pridať do dnešných nákupov"}</button>
+    ${e ? `<button class="clearcart" data-cancel-edit>Zrušiť úpravu</button>` : ""}
+  </details>`;
 }

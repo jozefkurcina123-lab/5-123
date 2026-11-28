@@ -70,6 +70,39 @@ def test_purchase_writes_basket_and_ledger_in_cents(db, uid):
     assert [(r["amount_cents"], r["is_eligible"]) for r in rows] == [(40, False), (430, True)]
 
 
+def test_manual_entry_can_be_corrected_without_duplicating_it(db, uid):
+    """Oprava sumy 4,10 € -> 4,30 €: záznam ostane jeden, denný súčet sa prepočíta na 1 dotáciu."""
+    ledger = LedgerRepository(db)
+    ledger.add_manual(uid, "2026-11-05", "4.10", "Bufet", True, "káva")
+    entry_id = ledger.day(uid, "2026-11-05")["entries"][0]["id"]
+
+    assert ledger.update_manual(uid, entry_id, "2026-11-05", "4.30", "Bufet", True, "káva a croissant")
+    day = ledger.day(uid, "2026-11-05")
+    assert len(day["entries"]) == 1  # nevznikol druhý záznam
+    assert (day["entries"][0]["id"], day["entries"][0]["amount"]) == (entry_id, 4.30)
+    assert day["entries"][0]["note"] == "káva a croissant"
+    assert day["eligible"] == 4.30 and day["total"] == 4.30
+    with db.connect() as con:
+        assert con.execute("SELECT amount_cents FROM ledger WHERE id=%s", (entry_id,)).fetchone()["amount_cents"] == 430
+        assert con.execute("SELECT count(*) AS n FROM ledger").fetchone()["n"] == 1
+    assert ledger.month(uid, "2026-11")["days"]["2026-11-05"]["subsidies"] == 1
+
+
+def test_only_own_manual_entry_can_be_corrected(db, uid):
+    ledger = LedgerRepository(db)
+    with db.connect() as con:
+        other = con.execute('INSERT INTO "user"(name) VALUES (%s) RETURNING id', ("Iný",)).fetchone()["id"]
+        seed_id = con.execute("INSERT INTO ledger(user_id, date, amount_cents, source) "
+                              "VALUES (%s, '2026-11-06', 420, 'seed') RETURNING id", (uid,)).fetchone()["id"]
+    ledger.add_manual(uid, "2026-11-06", "4.10", "Bufet", True, "")
+    manual_id = ledger.day(uid, "2026-11-06")["entries"][-1]["id"]
+
+    assert ledger.update_manual(other, manual_id, "2026-11-06", "9.99", "Cudzie", True, "") is False
+    assert ledger.update_manual(uid, seed_id, "2026-11-06", "9.99", "Seed", True, "") is False
+    day = ledger.day(uid, "2026-11-06")
+    assert [(e["id"], e["amount"]) for e in day["entries"]] == [(seed_id, 4.20), (manual_id, 4.10)]
+
+
 def test_seed_entries_cannot_be_deleted(db, uid):
     with db.connect() as con:
         seed_id = con.execute("INSERT INTO ledger(user_id, date, amount_cents, source) "

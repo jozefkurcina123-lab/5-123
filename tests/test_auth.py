@@ -55,16 +55,27 @@ def test_auth_and_ownership_flow(pg_url):
         assert r.status_code == 200
         entry_id = r.json()["entries"][0]["id"]
 
+        # oprava vlastného ručného nákupu (4,50 -> 4,30): prepočíta denný súčet, záznam ostane jeden
+        r = client.put(f"/api/ledger/{entry_id}",
+                       json={"date": "2026-11-28", "amount": 4.30, "canteen": "Bufet TUKE (Letná 9)"})
+        assert r.status_code == 200
+        updated = r.json()
+        assert [e["id"] for e in updated["entries"]] == [entry_id]
+        assert updated["entries"][0]["amount"] == 4.30 and updated["eligible"] == 4.30
+
         # odhlásenie a registrácia druhého používateľa
         assert client.post("/api/auth/logout").status_code == 200
         assert client.get("/api/me").status_code == 401
         r = client.post("/api/auth/register", json={"email": email_b, "name": "Test B", "password": "heslo1234"})
         assert r.status_code == 201
 
-        # cudzí nákup sa nedá zmazať (vráti ok=False)
+        # cudzí nákup sa nedá zmazať ani upraviť
         r = client.delete(f"/api/ledger/{entry_id}")
         assert r.status_code == 200
         assert r.json()["ok"] is False
+        r = client.put(f"/api/ledger/{entry_id}",
+                       json={"date": "2026-11-28", "amount": 9.99, "canteen": "Bufet TUKE (Letná 9)"})
+        assert r.status_code == 403
 
         # zlé heslo 5x -> 401, potom 429
         client.post("/api/auth/logout")

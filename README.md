@@ -131,6 +131,14 @@ na ktoré je zverejnený lístok. Je to iba návrh (Draft): do evidencie sa nič
 - Google kalendár si odkaz sťahuje zo svojich serverov, takže appka musí byť dostupná z internetu
   (`PUBLIC_URL`). Lokálne na demo stačí stiahnuť súbor (`?download=1`) a importovať ho do kalendára.
 
+## Posledné zmeny
+
+- **Oprava ručne zaevidovaného nákupu** (`PUT /api/ledger/{id}`): pri ručnom zázname (`source = manual`)
+  v dnešných nákupoch pribudlo tlačidlo „✎“, ktoré predvyplní formulár (suma, prevádzka, poznámka,
+  zelená cenovka) a po uložení záznam **upraví** — nevznikne druhý. API vráti prepočítaný denný súčet
+  a košík aj mesačný report sa prekreslia. Upraviť sa dá iba vlastný ručný záznam; seed a nákupy z košíka
+  sú chránené (403). Suma sa aj naďalej ukladá ako celé centy (`Decimal`).
+
 ## Stack
 
 | Vrstva | Technológia |
