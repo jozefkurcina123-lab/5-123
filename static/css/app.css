@@ -222,6 +222,7 @@ ul.cart.day li { grid-template-columns: 1fr auto auto; }
 .canteen .row.incart .check { background: var(--accent); border-color: var(--accent); }
 .canteen .row.incart { font-weight: 600; }
 .tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); vertical-align: 2px; margin-left: 4px; }
+.tag.treat { background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
 ul.cart { list-style: none; padding: 0; margin: 8px 0; font-size: 13px; }
 ul.cart li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; padding: 5px 0; border-top: 1px dashed var(--line); }
 ul.cart li:first-child { border-top: 0; }

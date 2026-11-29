@@ -20,6 +20,9 @@ EXPLAIN_SYSTEM = """Si priateľský asistent v jedálni. Po slovensky, 2-3 vety,
 Vysvetli, ako VYBRANÝ návrh zodpovedá tomu, čo používateľ napísal, a ako využíva dotáciu.
 Nehodnoť chuť ani kvalitu jedla (žiadne "chutné", "šťavnaté", "harmónia"). Čísla ber presne zo vstupu.
 Tvrď iba to, čo je vo vstupe. Netvrď, že niečo v ponuke nie je - poznáš len návrhy zo vstupu, nie celý lístok.
+Výnimka: vety v riadku "Overené z lístka" sú skontrolované proti celému lístku - povedz ich vlastnými slovami
+(nepíš "overené z lístka" ani že ti to niekto povedal). Keď hovoríš, čo v ponuke nie je, nemenuj jedálne.
+Netvrď, že je nejaká položka sladká, ak to nie je v riadku "Overené z lístka" (príloha ako zemiaky či ryža sladká nie je).
 Tykaj. Dotáciu vracia univerzita, nie ty."""
 
 
@@ -44,15 +47,18 @@ class PreferenceMatcher:
         return {it["id"]: _clamp(parsed.get(representative[it["name"]]["id"], {}).get("match", NEUTRAL))
                 for it in items}
 
-    def explain(self, option: dict, others: list[dict], dislikes: str, craving: str) -> str:
+    def explain(self, option: dict, others: list[dict], dislikes: str, craving: str, facts: list[str] = ()) -> str:
         """2-3 vety, ako vybraný návrh sedí s preferenciami a dotáciou. Ostatné návrhy sú kontext,
-        aby AI netvrdila, že niečo v ponuke nie je. Prázdne pri chybe AI."""
+        aby AI netvrdila, že niečo v ponuke nie je; `facts` sú overené z celého lístka (napr. "sladké
+        hlavné jedlo dnes nie je") a tie povedať smie. Prázdne pri chybe AI."""
         describe = lambda o: ", ".join(f'{i["qty"]}x {i["name"]}' for i in o["items"]) + f" ({o['canteen']})"
         alternatives = "\n".join(f"- {describe(o)}" for o in others if o is not option) or "-"
         user = (f"Čo nemá rád: {dislikes or '-'}; dnešná chuť: {craving or '-'}.\n"
                 f"VYBRANÝ návrh: {describe(option)}. Spolu {eur(option['total'])}, "
                 f"prah dotácie {eur(option['threshold'])}, vrátia {eur(option['refund'])}, "
                 f"reálne zaplatí {eur(option['pay'])}.\nOstatné návrhy (iba kontext):\n{alternatives}")
+        if facts:
+            user += "\nOverené z lístka: " + " ".join(facts)
         try:
             return self.llm.complete(EXPLAIN_SYSTEM, user).strip()
         except Exception:

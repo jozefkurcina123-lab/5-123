@@ -11,6 +11,9 @@ from ..profiles import Prefs
 from ..subsidy import TIERS
 
 LEAN_OVERSHOOT = 1.5  # "tesne nad prahom": bielkoviny nehľadáme v kombináciách nafúknutých položkami navyše
+# poradie kariet na obrazovke: najlepšia zhoda prvá, najnižší doplatok druhý. Vyberá sa v poradí _criteria
+# (najlacnejší prvý), aby "o X € menej ako ďalší najlacnejší návrh" na karte doplatku vždy platilo.
+DISPLAY_ORDER = {"match": 0, "cheapest": 1, "protein": 2, "budget": 3}
 
 
 @dataclass(frozen=True)
@@ -30,7 +33,8 @@ def _criteria(prefs: Prefs) -> list[Criterion]:
         budget = prefs.max_budget
         criteria.append(Criterion("budget", "Najbližšie k rozpočtu", lambda o: (budget - o["total"], -o["rank"])))
     else:
-        criteria.append(Criterion("match", "Najlepšia zhoda", lambda o: (-o["rank"], o["pay"])))
+        # najprv zhoda s chuťou a preferenciami (fit), cena až potom - na cenu je "Najnižší doplatok"
+        criteria.append(Criterion("match", "Najlepšia zhoda", lambda o: (-o.get("fit", 0), -o["rank"], o["pay"])))
     return criteria
 
 
@@ -49,6 +53,7 @@ def pick_top3(options: list[dict], prefs: Prefs, has_prefs: bool) -> list[dict]:
             continue
         lean = [o for o in pool if o["overshoot"] <= LEAN_OVERSHOOT] or pool
         used: set[tuple] = set()
+        winners = []
         for crit in _criteria(prefs):
             candidates = [o for o in sorted(lean if crit.lean_only else pool, key=crit.sort_key)
                           if _signature(o) not in used]
@@ -58,7 +63,8 @@ def pick_top3(options: list[dict], prefs: Prefs, has_prefs: bool) -> list[dict]:
             used.add(_signature(winner))
             winner["criterion"] = {"key": crit.key, "label": crit.label,
                                    "detail": criterion_detail(crit.key, winner, pool, prefs, has_prefs)}
-            out.append(winner)
+            winners.append(winner)
+        out += sorted(winners, key=lambda o: DISPLAY_ORDER[o["criterion"]["key"]])
     return out
 
 
