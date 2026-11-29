@@ -361,7 +361,6 @@ function fillForm(p) {
   $("#kcal").value = p.kcal_target || "";
   $("#dislikes").value = p.dislikes;
   $$('[name="skip"]').forEach(c => c.checked = p.skip_types.includes(c.value));
-  $('[name="one_meal_only"]').checked = p.one_meal_only;
   $$('[name="allergen"]').forEach(c => c.checked = p.allergens.includes(+c.value));
   renderPreferredCanteens(p.preferred_canteens || []);
 }
@@ -375,7 +374,7 @@ function readForm() {
     kcal_target: num($("#kcal").value) || 0,
     dislikes: $("#dislikes").value,
     skip_types: $$('[name="skip"]:checked').map(c => c.value),
-    one_meal_only: $('[name="one_meal_only"]').checked,
+    one_meal_only: false,  // voľba „všetko v jednom jedle“ bola z UI odstránená
     allergens: $$('[name="allergen"]:checked').map(c => +c.value),
     preferred_canteens: $$('[name="pref_canteen"]:checked').map(c => c.value),
   };

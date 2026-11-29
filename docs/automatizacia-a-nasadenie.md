@@ -221,6 +221,16 @@ Zoradené podľa prínosu pre demo; pri každom je, koho oblasť sa to týka.
   (Plán na týždeň: Vypnuté / Ja schválim / Automaticky) sme z appky odstránili celé — UI, API, služby, testy.
   Databáza: migrácia **v7 → v8** zmaže stĺpec `preferences.auto_plan` a tabuľku `meal_plan` sama, bez `down -v`.
   Súbor `data/calendar_secret` (ak ho máš) už nie je potrebný a dá sa zmazať; `PUBLIC_URL` v `.env` sa už nepoužíva.
+- **„všetko v jednom jedle“** zmizlo z preferencií profilu. Frontend teraz pri uložení posiela `one_meal_only: false`;
+  backend a optimalizátor voľbu stále poznajú (stĺpec v DB ostáva). Profily, ktoré ju mali zapnutú, ju stratia až pri
+  ďalšom uložení preferencií — týka sa aj `scripts/demo_account.py` (nastavuje `one_meal_only=True`).
+
+### Rozloženie stránky Profil (desktop)
+
+- Na počítači sú **Preferencie profilu hore na celú šírku** a ich skupiny idú **zľava doprava** (diéta + čísla |
+  vynechať, „čo nemám rád“, obľúbené jedálne | alergény). Pod nimi **vedľa seba** karta s menom/fotkou a karta
+  so zmenou e-mailu a hesla. Na mobile (≤ 880 px) ostáva všetko pod sebou ako doteraz.
+- Iba CSS (`body[data-page="profile"]` v `static/css/app.css`) + obalenie skupín formulára do `.pref-col` v `index.html`.
 
 ### Známe drobnosti
 
