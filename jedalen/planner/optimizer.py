@@ -46,13 +46,19 @@ def units(chosen: Chosen) -> list[dict]:
 
 class ComboSearch:
     def __init__(self, items: list[dict], scores: ItemScores, pairs: PairScores, prefs: Prefs | None = None,
-                 allow_snacks: bool = False):
+                 allow_snacks: bool = False, required: dict | None = None, must_any: set[str] | None = None):
         self.scores = scores
         self.pairs = pairs
         self.prefs = prefs
+        # povinná položka (dezert na dnešnú chuť, planner/craving.py) je v každej kombinácii, 1 kus,
+        # a jej cena sa ráta do sumy aj do prahu dotácie
+        self.required = required
+        # aspoň jedna z týchto položiek musí byť v kombinácii (niečo sladké: sladké hlavné jedlo alebo dezert)
+        self.must_any = must_any
         # obal ani zálohovaná PET fľaša sa do dotácie nepočítajú (non-ideal F) - nesmú "dorovnať" prah
         self.candidates = sorted((it for it in items if it["role"] != Role.PACKAGING and _subsidy_eligible(it)
-                                  and scores.allowed(it)), key=lambda it: -it["price"])
+                                  and scores.allowed(it) and not (required and it["id"] == required["id"])),
+                                 key=lambda it: -it["price"])
         has_main = any(it["role"] == Role.MAIN for it in self.candidates)
         # v kaviarni bez hlavných jedál (alebo bez dotácie) je jedlom aj bageta/panini
         self.main_roles = {Role.MAIN} if has_main and not allow_snacks else {Role.MAIN, Role.SNACK}
@@ -61,15 +67,30 @@ class ComboSearch:
     def best(self, target: Decimal, meals: int, top_n: int = 3) -> list[Combo]:
         """Najlepšie kombinácie so sumou >= target a presne `meals` hlavnými jedlami."""
         self._target, self._meals = cents(target), meals
-        self._limit = self._target + MAX_OVERSHOOT_C
+        # povinná položka (dezert na chuť) je navyše k jedlu: limit prečerpania sa posunie o jej cenu
+        self._limit = self._target + MAX_OVERSHOOT_C + self._extra_limit()
         if self.prefs and self.prefs.max_budget is not None:  # rozpočet je tvrdý strop (spec 3.2)
             self._limit = min(self._limit, cents(self.prefs.max_budget))
         self._max_items = 4 + 2 * meals
         self._results: list[Combo] = []
         self._nodes = 0
         self._node_limit = None if meals <= EXACT_MEALS else MAX_NODES
-        self._search(0, [], 0, 0)
+        if self.required:
+            start = cents(self.required["price"])
+            if start <= self._limit:  # inak sa povinná položka nezmestí (rozpočet) -> žiadna kombinácia
+                self._search(0, [(self.required, 1)], start, 1)
+        else:
+            self._search(0, [], 0, 0)
         return _unique_top(self._results, top_n)
+
+    def _extra_limit(self) -> int:
+        """O koľko centov smie návrh prekročiť bežný limit kvôli povinnému dezertu (nie hlavnému jedlu)."""
+        if self.required:
+            return cents(self.required["price"])
+        if self.must_any:
+            extras = [cents(it["price"]) for it in self.candidates if it["id"] in self.must_any and not self._is_main(it)]
+            return max(extras, default=0)
+        return 0
 
     # --- prehľadávanie do hĺbky s orezaním podľa ceny a počtu položiek
     def _search(self, i: int, chosen: Chosen, total: int, count: int) -> None:
@@ -92,6 +113,8 @@ class ComboSearch:
 
     def _evaluate(self, chosen: Chosen, total: int) -> None:
         if not self._is_valid_meal(chosen):
+            return
+        if self.must_any and not any(it["id"] in self.must_any for it, _ in chosen):
             return
         needy = [it for it in units(chosen) if self._is_main(it) and it.get("needs_side")]
         assignment = assign_sides(needy, [it for it in units(chosen) if it["role"] == Role.SIDE], self.pairs)

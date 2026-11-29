@@ -144,7 +144,7 @@ function optionCard(o, index) {
   const scale = o.threshold + 3;
   const criterion = o.criterion || {key: "", label: "", detail: ""};
   const meals = o.meals.map((meal, k) => mealBlock(o.meals.length > 1 ? `${k + 1}. jedlo` : "Jedlo", meal, sideNote(meal))).join("")
-    + mealBlock("Navyše", o.extras);
+    + mealBlock("Navyše", o.extras, "", o.treat?.id);
   const n = o.nutrition;
   return `<article class="opt crit-${criterion.key}">
     <div class="crit"><b>${esc(criterion.label)}</b><span>${esc(criterion.detail)}</span></div>
@@ -153,6 +153,7 @@ function optionCard(o, index) {
       <span class="badge t${o.tier}">${o.tier === 0 ? "bez dotácie" : `prah ${eur(o.threshold)}`}</span>
     </div>
     <div class="meals">${meals}</div>
+    ${o.craving_note ? `<div class="side-note">${esc(o.craving_note)}</div>` : ""}
     <div class="nutri" title="Odhad AI · najnižšia istota v kombinácii ${decimalComma(n.confidence)}">Odhad AI: ~${n.kcal} kcal · ${macros(n)}${n.unknown_items ? ` · ${n.unknown_items} položiek bez odhadu` : ""}</div>
     <div class="bar" title="Nákup vs. prah dotácie"><i style="width:${Math.min(100, o.total / scale * 100)}%"></i><s style="left:${o.threshold / scale * 100}%"></s></div>
     <div class="sum">
@@ -166,9 +167,11 @@ function optionCard(o, index) {
   </article>`;
 }
 
-function mealBlock(title, items, note = "") {
+function mealBlock(title, items, note = "", treatId = null) {
   if (!items.length) return "";
-  const rows = items.map(it => `<li><span>${esc(it.name)}</span><span class="price">${eur(it.price)}</span></li>`).join("");
+  // položka pridaná kvôli dnešnej chuti (ponuka nemá hlavné jedlo na chuť) - aby bolo jasné, prečo je v návrhu
+  const tag = it => it.id === treatId ? ` <span class="tag treat" title="Hlavné jedlo na tvoju chuť dnes nie je, preto je pridané toto">na tvoju chuť</span>` : "";
+  const rows = items.map(it => `<li><span>${esc(it.name)}${tag(it)}</span><span class="price">${eur(it.price)}</span></li>`).join("");
   return `<div class="meal"><div class="meal-h">${title}</div><ul>${rows}</ul>${note}</div>`;
 }
 
