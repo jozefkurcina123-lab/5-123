@@ -8,6 +8,7 @@ Guidance for Claude Code when working in this repository.
 An assistant for TUKE students that loads the daily canteen menu (jedalen.tuke.sk), annotates dishes with AI (vegetarian, type, protein, kcal, allergens), and deterministically finds the meal combination that crosses the daily subsidy threshold at the lowest out-of-pocket cost.
 
 The full specification (Slovak) is in `documentation.md` (source: `TUKE_Jedalen_AI_Asistent_v2-1.docx`). **Treat it as the source of truth** — read the relevant chapter before implementing a feature. UI texts are in Slovak.
+Chapters 1–14 are the spec (don't edit); chapters 15+ are the team's implementation notes (what was added, how to try it, "Čo ďalej") — update them with every change. There is no separate `docs/` folder.
 
 Status: working app (FastAPI backend + vanilla JS frontend + PostgreSQL), runnable with `docker compose up -d --build`. How to run, ports and stack: `README.md`. Current DB schema: `database/README.md`.
 

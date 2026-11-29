@@ -1,0 +1,54 @@
+/* Základ: farby (svetlý/tmavý režim), písmo a spoločné prvky formulárov.
+   Poradie súborov v index.html: base → layout → menu → basket → recommend → report → profile → mobile → pages. */
+:root {
+  --bg: #f6f5f2; --card: #fff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e4e2dc;
+  --accent: #1f6f4a; --accent-soft: #e3f1ea; --warn: #a15c00; --warn-soft: #fbefdc;
+  --bad: #b3261e; --radius: 12px; color-scheme: light;
+}
+/* tmavý režim: data-theme na <html> nastaví skript v index.html (systém alebo ručná voľba, viď js/views/theme.js) */
+:root[data-theme="dark"] { --bg: #151614; --card: #1f201d; --ink: #ecebe6; --muted: #9b9a94; --line: #33342f;
+  --accent: #5fc08f; --accent-soft: #1e3328; --warn: #e6a650; --warn-soft: #3a2c17; --bad: #f2867f; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+[hidden] { display: none !important; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+
+/* ---------- tlačidlá ---------- */
+.btn-ghost { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.btn-ghost:hover { color: var(--ink); border-color: var(--ink); }
+.link-btn { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; padding: 0; cursor: pointer; text-decoration: underline; }
+.go { margin-top: 16px; width: 100%; border: 0; border-radius: 8px; padding: 11px; font: inherit; font-weight: 600; background: var(--accent); color: #fff; cursor: pointer; }
+.go:disabled { opacity: .6; cursor: wait; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: var(--bg); color: inherit; padding: 7px 4px; font: inherit; font-size: 13px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent); color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { border: 1px solid var(--line); background: var(--bg); color: inherit; border-radius: 999px; padding: 3px 10px; font-size: 13px; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+
+/* ---------- formuláre ---------- */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+/* .unit musí byť pred pravidlom pre input[type=text] (rovnaká špecificita, neskoršie vyhráva) */
+.unit { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.unit input { border: 0; background: transparent; width: 100%; font: inherit; color: inherit; padding: 7px 8px; min-width: 0; }
+.unit span { padding: 0 8px; color: var(--muted); font-size: 12px; }
+.checks { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.checks label { display: flex; gap: 6px; align-items: center; margin: 0; color: inherit; }
+label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+textarea, select, input[type=text], input[type=email], input[type=password] { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+textarea { resize: vertical; min-height: 64px; }
+.allergens { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; font-size: 13px; }
+.allergens label { display: flex; gap: 6px; align-items: center; margin: 0; color: inherit; }
+details summary { cursor: pointer; font-weight: 600; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+hr.sep { border: 0; border-top: 1px solid var(--line); margin: 20px 0 16px; }
+
+/* ---------- stavy: prázdne, chyba, načítavanie ---------- */
+.empty { color: var(--muted); padding: 32px; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius); }
+.err { color: var(--bad); }
+/* chyba pri konkrétnom poli: text pod vstupom, červený rámik (auth aj profil) */
+.field-err { margin-top: 4px; font-size: 13px; }
+input.invalid, textarea.invalid { border-color: var(--bad); }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: s .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@keyframes s { to { transform: rotate(360deg); } }

@@ -1,0 +1,60 @@
+/* Jedálny lístok: okienka jedální vedľa seba ako na jedalen.tuke.sk, riadky jedál, AI údaje, otváracie hodiny. */
+.canteens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 16px; height: 100%; }
+/* posledná jedáleň v neúplnom riadku sa roztiahne a jedlá dá do stĺpcov */
+@media (min-width: 1001px) {
+  .canteen:last-child:nth-child(3n+2) { grid-column: span 2; }
+  .canteen:last-child:nth-child(3n+1) { grid-column: span 3; }
+  .canteen:last-child:is(:nth-child(3n+1), :nth-child(3n+2)) .cols { columns: 260px; column-gap: 32px; }
+}
+@media (max-width: 1000px) {
+  .canteens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .canteen:last-child:nth-child(2n+1) { grid-column: span 2; }
+  .canteen:last-child:nth-child(2n+1) .cols { columns: 260px; column-gap: 32px; }
+}
+@media (max-width: 640px) { .canteens { grid-template-columns: 1fr; } .canteen:last-child { grid-column: auto !important; } }
+
+.canteen { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 4px var(--radius) var(--radius) 4px;
+  display: flex; flex-direction: column; min-width: 0; }
+.canteen .head { padding: 10px 12px; border-bottom: 1px solid var(--line); font-weight: 700; color: var(--c);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+[data-theme="dark"] .canteen .head { color: color-mix(in srgb, var(--c) 55%, var(--ink)); }
+.canteen .head .fav { color: #d9a400; }
+.canteen .toggle-meta { display: none; }  /* zbaľovanie jedální je len na mobile */
+.canteen .scroll { flex: 1 1 0; min-height: 370px; overflow-y: auto; padding: 4px 12px 8px; font-size: 13px;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.canteen .group { break-inside: avoid; }
+.canteen .group + .group { border-top: 1px solid var(--line); }
+.canteen .cat { font-weight: 700; padding: 6px 0 2px; }
+
+/* ---------- riadok jedla (klik = do košíka) ---------- */
+.canteen .row { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 2px 0; cursor: pointer; }
+.canteen .row.no { color: var(--muted); text-decoration: line-through; }
+.canteen .row:hover { background: var(--bg); border-radius: 4px; }
+.canteen .row .check { display: inline-block; width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 3px;
+  margin-right: 6px; vertical-align: -2px; font-size: 11px; line-height: 12px; text-align: center; color: #fff; }
+.canteen .row.incart .check { background: var(--accent); border-color: var(--accent); }
+.canteen .row.incart { font-weight: 600; }
+.canteen .row.pick { background: var(--accent-soft); border-radius: 4px; margin: 0 -6px; padding: 2px 6px; }
+.canteen .row .price { text-align: right; }
+/* jedlá mimo profilu stlmené (dajú sa pridať) */
+.canteen .row.off { opacity: .42; }
+.canteen .row.off:hover { opacity: .8; }
+.tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); vertical-align: 2px; margin-left: 4px; }
+.tag.treat { background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.al { font-size: 11px; color: var(--muted); font-style: italic; margin-left: 4px; }
+/* AI údaje pod jedlom (odhad): tichšie */
+.ai { display: block; font-size: 11px; color: var(--muted); line-height: 1.3; opacity: .85; }
+.ai.low, .ai.unk { opacity: .7; font-style: italic; }
+.ai b { font-weight: 600; margin-right: 5px; }
+.ai .veg { color: var(--accent); }
+.ai .noelig { color: var(--bad); }
+/* non-ideal D: položka bez ceny */
+.canteen .unpriced { margin: 0 12px 10px; font-size: 12px; }
+
+/* ---------- otváracie hodiny (časová os pod jedálňou) ---------- */
+.timeline { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.timeline > span:first-child, .timeline > span:last-child { white-space: nowrap; }
+.timeline .rail { flex: 1; height: 20px; border-radius: 999px; background: var(--line); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.timeline .rail i { position: absolute; inset: 0 auto 0 0; background: var(--c); transition: width .4s ease; }
+.timeline .rail.off::before { content: ""; position: absolute; inset: 0; background: var(--muted); opacity: .4; }
+.timeline .rail .closed { position: relative; color: var(--bad); font-size: 12px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }

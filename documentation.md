@@ -178,3 +178,269 @@ Každé odporúčanie obsahuje rozbaľovací panel „Prečo tento výber?", kto
 - **Should-Have (Vysoká pridaná hodnota):** Prepínač profilov + preferencie · optimalizátor s top 3 kombináciami · mesačný report so seed dátami · sledovanie denného súčtu naprieč prevádzkami.
 - **Nice-to-Have (Ak ostane čas):** Docker kontajner · oficiálna nutričná databáza namiesto AI odhadu · export do kalendára / notifikácie.
 - **Legálne a etické hľadisko:** Využívame len verejne dostupný jedálny lístok; osobné údaje sú minimalizované na lokálny demo profil; dotácie v prototype sú výhradne simulované a nie sú automaticky nárokované voči systému TUKE.
+
+---
+
+# Implementácia — čo pribudlo a čo ďalej
+
+> Kapitoly 1–14 vyššie sú **zadanie** (zdroj pravdy, nemeníme ich). Odtiaľto nižšie píše tím: čo je hotové,
+> ako to vyskúšať a čo ešte zostáva. Pri každej zmene doplň príslušnú kapitolu a kap. 23 „Čo ďalej“.
+> Ako appku spustiť (Docker, porty, `.env`): `README.md`. Schéma databázy: `database/README.md`.
+
+## 15. Ranná príprava lístka na pozadí (prefetch)
+
+**Problém:** AI anotácie (diéta, bielkoviny, kcal) a párovanie príloh sa počítali, až keď niekto otvoril appku.
+Prvý študent dňa čakal na AI.
+
+**Riešenie:** server si všetko pripraví sám:
+
+- hneď po štarte a každý pracovný deň v časy `PREFETCH_TIMES` (predvolene **06:30 a 10:00**),
+- pre dnešný lístok **a ďalšie 4 zverejnené dni** (prepínanie dní je potom okamžité),
+- výsledky sa ukladajú do cache v `data/` (podľa názvu jedla), takže študent dostane odpoveď okamžite
+  a AI beží raz denne pre všetkých, nie pri každej návšteve.
+
+**Zlyhania nezhodia server:** pri výpadku webu jedálne sa použije uložená kópia (non-ideal B), chyba AI
+sa zapíše do stavu a skúsi sa znova pri ďalšom plánovanom čase.
+
+| | |
+|---|---|
+| Kód | `jedalen/services/prefetch.py`, spúšťa sa v `jedalen/api/app.py` (lifespan) |
+| Testy | `tests/test_prefetch.py` |
+| Stav | `GET /healthz` → `prefetch`: kedy bežal, `ok`, počet položiek, `ahead` (dni dopredu), `next_run` |
+| Nastavenie | `PREFETCH_TIMES=06:30,10:00` (`off` = iba pri štarte) |
+
+## 16. Verejná adresa cez Cloudflare tunel (nasadenie A)
+
+Aby appku videla porota, tím a dala sa skúsiť na mobile, musí byť dostupná z internetu.
+Rýchle riešenie bez servera: **Cloudflare Quick Tunnel** beží ako Docker kontajner vedľa appky a dá jej
+verejnú HTTPS adresu `https://<náhodné-slová>.trycloudflare.com`. Nič sa neinštaluje, netreba účet.
+
+```powershell
+docker run -d --name dotacka-tunnel --network dotacka_default --restart unless-stopped `
+  cloudflare/cloudflared:latest tunnel --no-autoupdate --url http://app:8000
+docker logs dotacka-tunnel 2>&1 | Select-String trycloudflare.com   # zistí verejnú adresu
+
+docker stop dotacka-tunnel     # vypnúť verejný prístup
+docker start dotacka-tunnel    # zapnúť (POZOR: nová adresa -> zisti ju v logu a pošli ďalej)
+docker rm -f dotacka-tunnel    # zmazať tunel úplne
+```
+
+**Obmedzenia:**
+
+- Funguje, iba keď je PC zapnutý a beží Docker.
+- **Pri každom reštarte tunela je nová adresa** → starú treba nahradiť novou (poslať tímu / porote).
+  Na demo to stačí, na trvalú prevádzku nie (kap. 23).
+- Adresu zdieľaj iba s tímom a porotou: ktokoľvek s ňou môže spúšťať AI odporúčania na náš API kľúč
+  a prepínať demo výpadok webu (`/api/demo/offline`).
+
+## 17. Ako to vyskúšať
+
+1. Otvor verejnú adresu (alebo `http://localhost:8000`), prihlás sa / zaregistruj.
+2. Pridaj jedlo do košíka a „Pridať nákup“ → počítadlo kalórií (kap. 20) a mesačný report.
+3. Zmeň preferencie (napr. Vegetarián) → AI odporúčanie a stlmené jedlá v lístku sa prispôsobia.
+4. Stav rannej prípravy: `/healthz`.
+
+Testy (bežia aj bez lokálneho `uv`, v kontajneri):
+
+```powershell
+docker compose run --rm --no-deps -v "${PWD}/jedalen:/app/jedalen" -v "${PWD}/tests:/app/tests" `
+  -v "${PWD}/database:/app/database" -e TEST_DATABASE_URL=postgresql://dotacka:dotacka@db:5432/dotacka_test `
+  app uv run --with pytest pytest -q
+```
+
+## 18. Rozhranie: mobil, jednoduchý vzhľad, Profil
+
+### Mobil (šírka do 880 px)
+
+Na telefóne vyzerá appka ako natívna aplikácia; desktop tým nie je ovplyvnený.
+
+- **Dolná navigácia** s ikonami: Lístok · AI návrh · Report · Profil. Každá záložka ukáže iba svoje panely
+  (predtým bolo treba prescrollovať ~1 700 px košíka a preferencií, kým začal lístok).
+- **Lístok sa scrolluje ako celá stránka** — žiadne okienka jedální so scrollom vo vnútri; jedálne mimo
+  obľúbených sú zbalené.
+- **Košík**: plávajúca lišta nad navigáciou („2 položky · zaplatíš 1,90 €“), ťuknutie vysunie košík zdola.
+- Väčšie dotykové plochy, 16px písmo vo formulároch (iOS nezoomuje), „Pridať na plochu“ (`static/manifest.webmanifest`).
+
+Kód: `static/js/views/mobile.js` (lišta a vysúvací košík), `static/css/mobile.css`;
+`static/js/main.js` nastavuje `body[data-page]` a `static/css/pages.css` podľa toho ukazuje panely.
+
+### Jednoduchý vzhľad (desktop aj mobil)
+
+Cieľ: appka robí veľa, ale na očiach je len to, čo študent potrebuje každý deň. **Žiadna funkcia nezmizla.**
+
+| Pred | Po |
+|---|---|
+| Preferencie (14 alergénov, diéta, …) stále v ľavom stĺpci | iba v **Profile**; na hlavnej obrazovke jeden riadok „Tvoj profil: Vegetarián · max 6 € · bez polievok · Upraviť“ |
+| 7 čipov, výber jedálne a stupeň dotácie naraz | 4 čipy + veľké tlačidlo; jedáleň a stupeň pod „+ Viac možností“ |
+| „Pondelok 30.11.2026“ | „Dnes“ / „Zajtra“ / „St 2. 12.“ (celý názov v tooltipe) |
+| stav dát na dvoch riadkoch | jeden tichý riadok „● Aktuálne ceny · 18:59 · kcal a bielkoviny: odhad AI“ |
+| všetky jedlá rovnako výrazné | jedlá mimo profilu (mäso pre vegetariána, vynechané polievky) **stlmené** — stále sa dajú pridať |
+| prázdny deň: „Nákupy 30. 11. (zatiaľ nič)“ | len odkaz „+ Pridať nákup mimo lístka“ |
+
+Kód: `static/js/views/summary.js` (súhrn profilu), `static/js/views/menu.js` (dni, stav, stlmenie),
+`static/index.html` (AI formulár), `static/css/pages.css` (čo kde vidno).
+
+### Štýly (CSS) po obrazovkách
+
+Pôvodný jeden `static/css/app.css` (530 riadkov, opravy prilepované na koniec, ktoré prepisovali pravidlá zo
+začiatku) je rozdelený podľa obrazoviek. **Na poradí záleží** — `index.html` ich načíta presne takto:
+
+| Súbor | Čo obsahuje |
+|---|---|
+| `base.css` | farby a tmavý režim, písmo, tlačidlá, formuláre, chybové stavy |
+| `layout.css` | hlavička a logo, účet, záložky, pás dní a stav dát, mriežka panelov |
+| `menu.css` | okienka jedální, riadky jedál, AI údaje, otváracie hodiny |
+| `basket.css` | košík, upozornenia k dotácii, návrhy na dorovnanie, dnešné nákupy |
+| `recommend.css` | AI dopyt, top 3 kartičky, „Prečo tento výber?“, štítky pôvodu údajov |
+| `report.css` | mesačný report, grafy, výživa |
+| `profile.css` | prihlásenie, účet, formulár preferencií a jeho súhrn |
+| `mobile.css` | všetko pre ≤ 880 px (musí byť po obrazovkách, aby vyhral) |
+| `pages.css` | ktorá záložka ukazuje ktoré panely (posledný: skrytie vyhrá aj nad vysúvacím košíkom) |
+
+Každé pravidlo je na jednom mieste (zlúčené duplicity, zmazané nepoužívané `.logo`, `.brand h1`, `.brand p`, `.sr-only`).
+Overené: vypočítané štýly všetkých prvkov sú **identické** so starým `app.css` (verzia `?v=12` vrátane PR #21)
+na 1440 / 1100 / 390 px, vo svetlom aj tmavom režime, prihlásený s košíkom aj s vysunutým košíkom na mobile;
+hover stĺpcov výživy overený zvlášť.
+Pri novom štýle ho daj do súboru obrazovky, nie na koniec; pri zmene CSS zvýš `?v=` v `index.html` (cache prehliadača).
+
+## 19. Doplnené medzery zo zadania
+
+### Non-ideal D: položka bez ceny (kap. 8)
+
+Parser predtým položku bez ceny ticho zahodil. Teraz ju uloží do `canteen.unpriced`, do výpočtov sa nedostane
+(nedá sa pridať do košíka ani do návrhu) a appka upozorní:
+
+- v okienku jedálne: „1 položka bez ceny (…) - nezapočítané, over v pokladni.“
+- v AI návrhu ako oznam pri návrhoch.
+
+Kód: `jedalen/menu/parser.py` (`unpriced_warning`), `jedalen/services/recommend.py`, `static/js/views/menu.js`.
+
+### Oprava: optimalizátor mohol „dorovnať“ prah PET fľašou (non-ideal F)
+
+Optimalizátor vynechával iba obaly; **zálohovanú PET fľašu rátal do súčtu ako jedlo**. Pri PET za 0,40 € bol jeho
+*najlepší* návrh „rizoto 3,80 € + Kofola PET = 4,20 € → 1 dotácia“ — v skutočnosti bez dotácie
+(CLAUDE.md pravidlo 3). Teraz optimalizátor nepoužije nič, čo sa do dotácie nepočíta
+(`jedalen/planner/optimizer.py`, test `test_optimizer_never_reaches_threshold_with_pet_bottle`).
+
+### Testy demo scenára a non-ideal prípadov — `tests/test_nonideal.py`
+
+Cez skutočný košík a optimalizátor (bez DB a AI, dotovateľnosť podľa skutočného pravidla TUKE):
+
+| Test | Čo overuje |
+|---|---|
+| demo scenár (kap. 12) | 3,80 € → „Si 0,40 € pod hranicou“ → tip „Puding“ → 4,30 € → 1 dotácia, **zaplatí 1,90 €**; optimalizátor sám nájde rovnakú kombináciu |
+| A — diera v pásmach | 16,00 € → nehádá (`pay = None`), 2 varianty: 3 dotácie / 4 dotácie (+0,80 €) |
+| D — bez ceny | parser položku vynechá, upozornenie s názvom a jedálňou |
+| E — mesačný limit | varovanie „Mesačný limit dotácií (40) je vyčerpaný“ |
+| F — obal / PET | PET nezdvihne súčet nad 4,20 €, nie je v tipoch ani v optimalizátore |
+| G — rozpočet < 4,20 € | plán bez dotácie + presné varovanie |
+| naprieč prevádzkami | 0,50 € z bufetu + 3,80 € obed = 1 dotácia |
+
+### Meraný Hassle Receipt (kap. 9) — `scripts/hassle_receipt.py`
+
+Skript prejde tok „otvor appku → Vyskladaj mi jedlo → do košíka“ proti bežiacej appke s demo profilom
+z kap. 12 a výsledok zapíše sem, medzi značky nižšie (zvyšok súboru nechá tak):
+
+```powershell
+python scripts/hassle_receipt.py --out documentation.md                 # lokálne
+python scripts/hassle_receipt.py https://….trycloudflare.com            # verejná adresa, iba výpis
+```
+
+<!-- hassle-receipt:start -->
+### Meraný Hassle Receipt
+
+Zmerané 28.11.2026 23:17 proti `http://localhost:8000` · lístok na 2026-11-30
+(live) · 3 prechody tokom · demo profil zo spec kap. 12
+(vegetarián, min. 35 g bielkovín, bez polievok, rozpočet 6 €, všetko v jednom jedle).
+
+| Metrika | Pred (ručne) | Po (DoTácka) | Druh údaju |
+|---|---|---|---|
+| Kliknutia | ~12 | **2** v appke | Pred: odhad (spec) · Po: z kódu UI |
+| Čakanie na výpočet (lístok → návrh → košík) | ~4 min ručného počítania | **0,08 s** (prvé otvorenie dňa 0,18 s) | Pred: odhad (spec) · Po: **merané** (čas servera, bez čítania a ťukania) |
+| Kombinácie na prepočítanie | 8 454 (1–3 položky z 84 jedál v 5 jedálňach) | **0** — optimalizátor ich prejde všetky | **Merané** na dnešnom lístku |
+| Ručné sčítania / porovnania s prahom | 5–8 | **0** — súčet, pásmo a doplatok vráti server | **Merané** (API vracia hotové čísla) |
+| Riziko skončiť pod 4,20 € | vysoké | **0** — návrh je vždy nad prahom | **Merané**: návrh 4,40 € → 1× dotácia |
+
+**Výsledok prechodu:** Zeleninové rizoto so syrom 400g (Bistro Urbánkova 2) · spolu 4,40 € · dotácia
+2,40 € · **zaplatíš 2,00 €**.
+
+Časy krokov (medián teplých prechodov): lístok 0,01 s · AI anotácie 0,02 s ·
+odporúčanie 0,03 s · košík 0,02 s.
+
+> Stĺpec „Pred“ je odhad zo špecifikácie (kap. 9). Stĺpec „Po“ je meraný skriptom
+> `scripts/hassle_receipt.py` na živom lístku; peniaze počíta server v `Decimal`, nie AI.
+<!-- hassle-receipt:end -->
+
+## 20. Sledovanie kalórií a makier
+
+**Pre študenta:** appka sama sčítava, čo zjedol — bez ručného zapisovania. Zjedené = jedlá z nákupov
+potvrdených tlačidlom **„Pridať nákup“**, makrá sú **Odhad AI** (rovnaké ako pri jedlách v lístku).
+
+- **Dnes zjedené:** kcal a bielkoviny voči cieľu z profilu (pásik), k tomu **sacharidy (z toho cukry), tuky,
+  vláknina a soľ** (soľ nad 5 g/deň je zvýraznená podľa odporúčania WHO; pri cukroch varovanie nie je, lebo odhad
+  zahŕňa aj prirodzené cukry z ovocia a mlieka)
+  a pásik **zloženia energie** (koľko % kcal je z bielkovín / sacharidov / tukov); čo je v košíku, je vidno ako
+  „+640 v košíku“ ešte **pred** nákupom → študent vie, či ním dorovná cieľ bielkovín.
+- **Posledných 7 dní:** stĺpce kcal po dňoch + priemer (iba dni, keď niečo kúpil cez appku).
+- **„Čo som dnes zjedol“:** rozbaľovací zoznam jedál s kcal a bielkovinami.
+- Bez cieľa v profile ukáže odkaz „Nastav si cieľ kalórií a bielkovín“.
+- Kde: iba v záložke **Report** (desktop aj mobil); hlavná obrazovka s lístkom ostáva čistá.
+
+**Makrá v celej appke:** AI odhaduje na porciu kcal, bielkoviny (B), sacharidy (S), tuky (T), vlákninu, cukry a soľ.
+V lístku a v návrhoch skrátene „~650 kcal · B 15 · S 90 · T 25 g“ (legenda v tooltipe).
+**Kontrola energie:** kcal musia sedieť s 4·B + 4·S + 9·T + 2·vláknina (tolerancia 30 % + 40 kcal); keď AI vráti
+čísla, ktoré si odporujú (alebo viac cukrov ako sacharidov), odhad sa označí „nízka istota“ (`energy_consistent` v `jedalen/ai/annotator.py`).
+Cache anotácií je preto `data/annotations_cache_v4.json` — po nasadení sa lístok raz nanovo oanotuje
+(ranná príprava to spraví sama, ~5 s pre 5 dní; z prvých 173 jedál malo nízku istotu jediné).
+
+**Čo sa nepočíta (a appka to povie):** jedlo bez odhadu AI (non-ideal C — nehádame), ručne zadané nákupy
+mimo lístka (nemajú názov jedla) a nákupy, ktoré si používateľ z evidencie zmazal.
+
+| | |
+|---|---|
+| API | `GET /api/nutrition?date=YYYY-MM-DD` (prihlásený) → `today`, `week` (7 dní), `average`, `targets`; zlý dátum → 422 |
+| Backend | `jedalen/services/nutrition.py` (`summarize` je čistá funkcia), čítanie `LedgerRepository.eaten()` v `database/repositories/ledger.py` |
+| Databáza | **bez zmeny schémy** — číta `basket.items_json` existujúcich nákupov |
+| Frontend | `static/js/views/nutrition.js`, panel `#nutritionPanel`, udalosť `ANNOTATED` (odhad z košíka po dobehnutí AI) |
+| Testy | `tests/test_nutrition.py` (súčty, neznáme makrá, týždeň, priemer), `test_eaten_lists_confirmed_basket_items_only` v `tests/test_database.py` |
+
+## 21. Odstránené a vrátené funkcie
+
+- **Kalendár obedov** (odber v Google / Apple / Outlook kalendári) a **automatické plánovanie obedov**
+  (Plán na týždeň: Vypnuté / Ja schválim / Automaticky) sme z appky odstránili celé — UI, API, služby, testy.
+  Databáza: migrácia **v7 → v8** zmaže stĺpec `preferences.auto_plan` a tabuľku `meal_plan` sama, bez `down -v`.
+  Súbor `data/calendar_secret` (ak ho máš) už nie je potrebný a dá sa zmazať; `PUBLIC_URL` v `.env` sa už nepoužíva.
+- **Rozloženie Profilu na počítači** (preferencie v 3 stĺpcoch zľava doprava, účet vedľa seba) sme po skúške vrátili
+  (PR #21): preferencie sú znova pod sebou ako na mobile.
+- **„všetko v jednom jedle“** bolo krátko odstránené z preferencií; PR #21 ho vrátil (checkbox pod „Vynechať“,
+  `one_meal_only` sa znova ukladá z formulára).
+
+## 22. Známe drobnosti
+
+- Po zmene schémy databázy (napr. v5 z profilu) treba lokálne `docker compose down -v` a `docker compose up -d --build`
+  — zmaže lokálnu databázu, demo dáta sa vrátia samé; potom `docker start dotacka-tunnel`.
+- `uv` nie je na každom PC — testy a linter sa dajú spustiť v Docker kontajneri (kap. 17).
+- `ruff check` hlási staršie upozornenia v pôvodnom kóde (poradie importov, `Depends` v defaultoch,
+  `re.I`); nové moduly sú čisté.
+- Tlačidlo témy (slnko/mesiac v hlavičke) malo byť kruh s 18px ikonou, ale `.btn-ghost` mu odjakživa prepisoval
+  tvar aj padding → je to zaoblený štvorec so stlačenou ikonou. Pri rozdelení CSS sme vzhľad zámerne nechali
+  rovnaký; oprava = v `layout.css` k `.theme-btn` vrátiť `padding: 0; border-radius: 50%`.
+
+## 23. Čo ďalej
+
+Zoradené podľa prínosu pre demo; pri každom je, koho oblasť sa to týka.
+
+| # | Čo | Prečo | Oblasť |
+|---|---|---|---|
+| 1 | **Karta „Dnes pre teba“** hore na lístku: najlepší návrh podľa profilu + tlačidlo „Beriem to“ (naplní košík ako Draft) | z 2 klikov na 1 — merateľné zlepšenie Hassle Receipt (kap. 9); backend už existuje (`/api/recommend`) | frontend (Peter) |
+| 2 | **Trvalé nasadenie na VPS** (nasadenie B): `git clone`, `.env`, `docker compose up -d --build` + Caddy pre HTTPS, `COOKIE_SECURE=true`, silné `POSTGRES_PASSWORD`, `DEMO_MODE=false` | stála adresa, ktorá nevyprší (tunel áno); postup je v `README.md` | tím (rozhodnutie o serveri) |
+| 3 | **„Kúpil si včerajší návrh?“** pri ďalšom otvorení appky — jedno ťuknutie Áno / Nie | evidencia ostane presná bez toho, aby si študent musel pamätať potvrdiť nákup | frontend + `/api/purchase` |
+| 4 | **Push notifikácia ~10:45** (PWA + service worker) | appku netreba ani otvárať | väčšia práca, až nakoniec |
+
+**Polish (bez nových funkcií):**
+
+- Prejsť demo scenár z kap. 12 krok po kroku na mobile aj desktope a opraviť, čo drhne — presne to uvidí porota.
+- Prvé otvorenie dňa: ukázať ceny hneď a makrá doplniť, keď dobehne AI (dnes len spinner).
+- Zjednotiť prázdne stavy a chybové hlášky.
+- Desktop: okienka jedální sú teraz nižšie (ľavý stĺpec je kratší) — zvážiť vyšší lístok alebo 2 stĺpce.
+- Tlačidlo témy ako kruh (kap. 22).

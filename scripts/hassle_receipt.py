@@ -3,7 +3,7 @@ proti bežiacej appke a zmeria čas, kroky a koľko ručného počítania appka 
 
 Spustenie (stačí Python, žiadne knižnice):
     python scripts/hassle_receipt.py                       # http://localhost:8000
-    python scripts/hassle_receipt.py https://….trycloudflare.com --out docs/hassle-receipt.md
+    python scripts/hassle_receipt.py --out documentation.md    # prepíše meranie v kap. 19 (medzi značkami)
 
 Stĺpec „Pred“ je odhad zo špecifikácie (kap. 9); stĺpec „Po“ je meraný týmto skriptom.
 """
@@ -73,7 +73,7 @@ def report(base: str, runs: list[dict]) -> str:
     best, cart = first["best"], first["cart"]
     names = ", ".join(i["name"] for i in best["items"])
     step = lambda key: statistics.median(r["times"][key] for r in warm)
-    return f"""# Hassle Receipt — merané
+    return f"""### Meraný Hassle Receipt
 
 Zmerané {datetime.now():%d.%m.%Y %H:%M} proti `{base}` · lístok na {first['menu']['date']}
 ({first['menu'].get('source', '?')}) · {len(runs)} prechody tokom · demo profil zo spec kap. 12
@@ -98,10 +98,27 @@ odporúčanie {sec(step('recommend'))} · košík {sec(step('cart'))}.
 """
 
 
+START, END = "<!-- hassle-receipt:start -->", "<!-- hassle-receipt:end -->"
+
+
+def write_out(path: str, text: str) -> None:
+    """Do súboru so značkami (documentation.md) vloží meranie medzi ne; inak zapíše celý súbor."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = f.read()
+    except FileNotFoundError:
+        old = ""
+    if START in old and END in old:
+        head, rest = old.split(START, 1)
+        text = f"{head}{START}\n{text}{END}{rest.split(END, 1)[1]}"
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("base", nargs="?", default="http://localhost:8000")
-    parser.add_argument("--out", help="uloží výsledok aj do súboru (Markdown)")
+    parser.add_argument("--out", help="uloží výsledok do Markdown súboru; ak má značky hassle-receipt, prepíše len text medzi nimi")
     args = parser.parse_args()
     base = args.base.rstrip("/")
     try:
@@ -110,8 +127,7 @@ def main() -> None:
         raise SystemExit(f"Appka na {base} neodpovedá ({e}). Beží `docker compose up -d`?") from e
     text = report(base, runs)
     if args.out:
-        with open(args.out, "w", encoding="utf-8") as f:
-            f.write(text)
+        write_out(args.out, text)
     sys.stdout.reconfigure(encoding="utf-8")
     print(text)
 

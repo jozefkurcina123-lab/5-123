@@ -1,0 +1,20 @@
+/* Ktorá záložka ukazuje ktoré panely (body[data-page] nastavuje router v js/main.js).
+   Načítava sa posledný: skrytie panelu musí vyhrať aj nad vysúvacím košíkom z mobile.css. */
+
+/* na očiach len to, čo treba každý deň: preferencie sa nastavujú raz -> iba v Profile, inde ich zastúpi súhrn */
+body:not([data-page="profile"]) #prefsPanel { display: none; }
+body[data-page="profile"] #cartPanel, body[data-page="profile"] #askPanel { display: none; }
+body[data-page="report"] #askPanel { display: none; }
+/* výživa je iba v mesačnom reporte, hlavná obrazovka (lístok) ostáva čistá */
+body:not([data-page="report"]) #nutritionPanel { display: none; }
+/* dni patria k lístku a návrhom, nie k profilu a reportu */
+body[data-page="profile"] .daybar, body[data-page="report"] .daybar { display: none; }
+
+@media (max-width: 880px) {
+  /* každá záložka ukáže len svoje panely */
+  body[data-page="menu"] aside > .panel:not(#cartPanel),
+  body[data-page="report"] aside > .panel:not(#nutritionPanel),
+  body[data-page="ai"] #prefsPanel,
+  body[data-page="profile"] #askPanel { display: none; }
+  body[data-page="profile"] .cart-bar, body[data-page="report"] .cart-bar { display: none; }
+}

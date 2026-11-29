@@ -1,0 +1,63 @@
+/* Kostra stránky: hlavička (logo, účet, téma), záložky, pás dní, stav dát a mriežka panelov. */
+
+/* ---------- hlavička a logo ---------- */
+header { padding: 16px 24px 0; max-width: 1440px; margin: 0 auto; display: flex; align-items: center; gap: 16px 24px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; margin-right: auto;
+  position: relative; padding-bottom: 9px; }
+.logo-img { display: block; width: 40px; height: 40px; border-radius: 11px; transition: transform .15s; }
+.brand:hover .logo-img { transform: rotate(-4deg) scale(1.04); }
+/* nápis vedľa loga: „Do“ tmavé, „Tácka“ v zelenej ako ikonka */
+.brand .wordmark { margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -.035em; line-height: 1; color: var(--ink); }
+.brand .wordmark span { color: var(--accent); }
+/* tácka pod celým logom (ikonka + nápis) */
+.brand .tray { position: absolute; left: -4px; right: -4px; bottom: 0; width: calc(100% + 8px); height: 8px;
+  fill: none; stroke: var(--accent); stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform .2s; }
+.brand:hover .tray { transform: translateY(-1px) rotate(-1deg); }
+
+/* ---------- účet a prepínač témy ---------- */
+.user-bar { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.theme-btn { width: 34px; height: 34px; justify-content: center; flex: none; }  /* tvar a padding dáva .btn-ghost */
+.theme-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.theme-btn:hover { color: var(--ink); border-color: var(--accent); }
+.profile-wrap { position: relative; }
+.profile-btn { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 4px 12px 4px 4px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.profile-btn:hover { border-color: var(--accent); }
+.avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; overflow: hidden; }
+.avatar.lg { width: 56px; height: 56px; font-size: 20px; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.chev { font-size: 11px; color: var(--muted); }
+.profile-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.14); z-index: 50; display: flex; flex-direction: column; gap: 2px; }
+.profile-menu a, .profile-menu button { display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--ink); padding: 8px 10px; border-radius: 7px; font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; }
+.profile-menu a:hover, .profile-menu button:hover { background: var(--bg); }
+.profile-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.profile-menu button.danger { color: var(--bad); }
+
+/* ---------- záložky ---------- */
+.tabs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+.tabs a { padding: 6px 14px; border-radius: 7px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; }
+.tabs a:hover { color: var(--ink); }
+.tabs a.on { background: var(--accent); color: #fff; }
+
+/* ---------- dni a stav dát (live / cache): jeden tichý riadok ---------- */
+.daybar { max-width: 1440px; margin: 0 auto; padding: 14px 24px 4px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.daybar .days { min-width: 0; }
+.days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.days button { white-space: nowrap; border: 1px solid var(--line); background: var(--card); color: inherit; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.days button.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.status { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.status .hint { margin: 0; font-size: 12px; }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; }
+.live-dot.cache { background: #d9a400; }
+.banner { max-width: 1392px; margin: 12px auto 0; padding: 10px 14px; border-radius: 8px; font-size: 14px;
+  background: #fff4c2; color: #5c4400; border: 1px solid #f0d36b; }
+[data-theme="dark"] .banner { background: #3d3410; color: #f5dc7a; border-color: #6b5a17; }
+@media (max-width: 1440px) { .banner { margin-left: 24px; margin-right: 24px; } }
+
+/* ---------- mriežka: bočný panel | obsah ---------- */
+main { max-width: 1440px; margin: 0 auto; padding: 12px 24px 48px; }
+#page { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: stretch; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+aside { display: flex; flex-direction: column; gap: 16px; }
+aside .panel:last-child { flex: 1; }  /* posledný panel dorovná výšku k lístku */
+#view-menu, #view-ai { height: 100%; }
