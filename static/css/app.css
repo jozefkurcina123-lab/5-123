@@ -411,13 +411,6 @@ details.why .muted { color: var(--muted); }
 body:not([data-page="profile"]) #prefsPanel { display: none; }
 body[data-page="profile"] #cartPanel, body[data-page="profile"] #askPanel { display: none; }
 body[data-page="report"] #askPanel { display: none; }
-/* Profil na počítači: preferencie hore na celú šírku (skupiny zľava doprava), pod nimi účet (meno | e-mail) */
-@media (min-width: 881px) {
-  body[data-page="profile"] #page { grid-template-columns: minmax(0, 1fr); max-width: 1100px; }
-  body[data-page="profile"] #prefsForm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
-  body[data-page="profile"] #prefsForm .pref-saved { grid-column: 1 / -1; }
-  body[data-page="profile"] .profile-grid { grid-template-columns: 1fr 1fr; max-width: none; align-items: start; }
-}
 
 .ask-h { margin-top: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
 .ask-max { font-size: 12px; font-weight: 400; color: var(--muted); }
@@ -484,6 +477,11 @@ body:not([data-page="report"]) #nutritionPanel { display: none; }
 .nut-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 3px; }
 .nut-col i { width: 100%; min-height: 2px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .nut-col.on i { background: var(--accent); }
+.nut-col i { transition: background .15s; }
+/* hover: stĺpec stmavne (vybraný deň je už plne zelený, ten ešte o kúsok tmavší) */
+.nut-col:hover i { background: color-mix(in srgb, var(--accent) 85%, transparent); }
+.nut-col.on:hover i { background: color-mix(in srgb, var(--accent) 80%, #000); }
+.nut-col:hover span { color: var(--ink); }
 .nut-col span { font-size: 10px; color: var(--muted); }
 .nut-col.on span { color: var(--ink); font-weight: 700; }
 .nut-items { margin-top: 10px; font-size: 13px; }

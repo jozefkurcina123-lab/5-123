@@ -17,7 +17,7 @@ export async function loadReport() {
   const r = await api.report();
   const [year, month] = r.month.split("-");
   $("#report").innerHTML = `
-    <h2 class="rep-h">Mesačný report · ${esc(state.profile.name)} · ${+month}/${year} <span class="src s">Seed + simulované nákupy</span></h2>
+    <h2 class="rep-h">Mesačný report · ${esc(state.profile.name)} · ${+month}/${year}</h2>
     ${r.limit_reached ? `<div class="warn warn">Mesačný limit dotácií vyčerpaný (${r.limit}).</div>` : ""}
     ${tiles(r)}
     ${chart(r)}
