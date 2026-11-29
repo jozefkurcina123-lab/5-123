@@ -9,12 +9,12 @@ const CHIPS = ["niečo ľahké", "poriadne sa najesť", "kuracie", "sladké na k
 const MAX_CRAVING = 500;  // rovnaký limit, aký vynucuje API (schemas.RecommendRequest.craving)
 const CRAVING_TOO_LONG = `Dopyt môže mať najviac ${MAX_CRAVING} znakov. Skráť ho a skús to znova.`;
 // prahy pásiem z tabuľky TUKE (documentation.md kap. 2): n dotácií od daného dňového súčtu, 1 dotácia = 2,40 €
-const TIER_THRESHOLDS = [4.20, 8.40, 12.60, 16.80, 21.00, 25.20, 29.40, 33.60];
+const TIER_THRESHOLDS = [4.20, 8.40, 12.60, 16.80];  // ponúkame 1. až 4. stupeň dotácie
 const SUBSIDY = 2.40;
 const plural = (n, one, few, many) => n === 1 ? one : n < 5 ? few : many;
 const TIER_TITLES = ["Bez dotácie (rozpočet pod 4,20 €)", ...TIER_THRESHOLDS.map((_, i) => {
   const n = i + 1;
-  return `${n} ${plural(n, "jedlo", "jedlá", "jedál")} · ${n} ${plural(n, "dotácia", "dotácie", "dotácií")} ${eur(n * SUBSIDY)}`;
+  return `${n} ${plural(n, "dotácia", "dotácie", "dotácií")} · ${eur(n * SUBSIDY)}`;
 })];
 const SIDE_DECIDED_BY = {rule: "pravidlo (AI súhlasí)", ai: "rozhodla AI", "ai-fix": "AI opravila pravidlo",
   default: "nikto nevedel, radšej s prílohou"};
@@ -144,15 +144,17 @@ function optionCard(o, index) {
   const scale = o.threshold + 3;
   const criterion = o.criterion || {key: "", label: "", detail: ""};
   const meals = o.meals.map((meal, k) => mealBlock(o.meals.length > 1 ? `${k + 1}. jedlo` : "Jedlo", meal, sideNote(meal))).join("")
-    + mealBlock("Navyše", o.extras, "", o.treat?.id);
+    + mealBlock(o.meals.length ? "Navyše" : "Sladký obed", o.extras, "", o.supplement);
   const n = o.nutrition;
+  const sup = o.supplement;
   return `<article class="opt crit-${criterion.key}">
     <div class="crit"><b>${esc(criterion.label)}</b><span>${esc(criterion.detail)}</span></div>
     <div class="top">
-      <div><div class="where">${esc(o.canteen)}</div><div class="hours">otvorené ${o.open}-${o.close}</div></div>
+      <div><div class="where">${esc(o.canteen)}${sup ? ` + ${esc(sup.canteen)}` : ""}</div><div class="hours">otvorené ${o.open}-${o.close}${sup ? ` · ${esc(sup.canteen)} ${sup.open}-${sup.close}` : ""}</div></div>
       <span class="badge t${o.tier}">${o.tier === 0 ? "bez dotácie" : `prah ${eur(o.threshold)}`}</span>
     </div>
     <div class="meals">${meals}</div>
+    ${sup ? `<div class="side-note">${esc(sup.text)} Platíš v každej jedálni zvlášť, dotácia sa počíta zo súčtu za deň.</div>` : ""}
     ${o.craving_note ? `<div class="side-note">${esc(o.craving_note)}</div>` : ""}
     <div class="nutri" title="Odhad AI · najnižšia istota v kombinácii ${decimalComma(n.confidence)}">Odhad AI: ~${n.kcal} kcal · ${macros(n)}${n.unknown_items ? ` · ${n.unknown_items} položiek bez odhadu` : ""}</div>
     <div class="bar" title="Nákup vs. prah dotácie"><i style="width:${Math.min(100, o.total / scale * 100)}%"></i><s style="left:${o.threshold / scale * 100}%"></s></div>
@@ -167,11 +169,10 @@ function optionCard(o, index) {
   </article>`;
 }
 
-function mealBlock(title, items, note = "", treatId = null) {
+function mealBlock(title, items, note = "", supplement = null) {
   if (!items.length) return "";
-  // položka pridaná kvôli dnešnej chuti (ponuka nemá hlavné jedlo na chuť) - aby bolo jasné, prečo je v návrhu
-  const tag = it => it.id === treatId ? ` <span class="tag treat" title="Hlavné jedlo na tvoju chuť dnes nie je, preto je pridané toto">na tvoju chuť</span>` : "";
-  const rows = items.map(it => `<li><span>${esc(it.name)}${tag(it)}</span><span class="price">${eur(it.price)}</span></li>`).join("");
+  const from = it => supplement && it.id === supplement.item.id ? ` <span class="tag treat" title="Táto položka je z inej jedálne">${esc(supplement.canteen)}</span>` : "";
+  const rows = items.map(it => `<li><span>${esc(it.name)}${from(it)}</span><span class="price">${eur(it.price)}</span></li>`).join("");
   return `<div class="meal"><div class="meal-h">${title}</div><ul>${rows}</ul>${note}</div>`;
 }
 

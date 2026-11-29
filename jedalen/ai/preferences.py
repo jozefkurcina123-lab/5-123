@@ -13,6 +13,11 @@ Pre KAŽDÚ položku urči zhodu match (0-10):
 - 1-4 = čiastočne ide proti preferenciám.
 - 5 = neutrálne (netýka sa ani toho, čo nemá rád, ani dnešnej chuti).
 - 6-10 = zodpovedá dnešnej chuti (10 = presne to, čo chce).
+Posudzuj, čím položka v skutočnosti JE a ako sa podáva, nie len podľa názvu alebo kategórie lístka. Keď chce
+používateľ niečo sladké, dezert alebo sladký záver, zhoda 6-10 patrí iba samostatnej sladkej maškrte, ktorú si
+človek dá po jedle (koláč, závin, zákusok, roláda, puding, palacinky). Príloha alebo doplnok k hlavnému jedlu
+(kompót, šalát, nakladaná zelenina, ovocie ako obloha, chlieb, ryža, omáčka) NIE JE sladká maškrta, aj keď je
+sladká alebo je v lístku pod "dezerty": dostane najviac 4.
 Skratky: Brav.=bravčové, Kur.=kuracie, Hov.=hovädzie, Pol.=polievka, Var.=varené, polot.=polotovar.
 Odpovedz IBA JSON: {"items":[{"id":"i1","match":5}]}"""
 
@@ -29,6 +34,7 @@ Tykaj. Dotáciu vracia univerzita, nie ty."""
 class PreferenceMatcher:
     def __init__(self, llm: LLMClient):
         self.llm = llm
+        self._memo: dict[tuple, dict[str, float]] = {}  # rovnaká otázka = rovnaká odpoveď (aj bez čakania na AI)
 
     def match(self, items: list[dict], dislikes: str, craving: str) -> dict[str, float]:
         """{id položky: zhoda 0-10}. Rovnaké názvy hodnotí AI raz. Bez preferencií všetko neutrálne."""
@@ -37,15 +43,21 @@ class PreferenceMatcher:
         representative: dict[str, dict] = {}
         for it in items:
             representative.setdefault(it["name"], it)
+        key = (tuple(sorted(representative)), dislikes.strip(), craving.strip())
+        if key in self._memo:
+            by_name = self._memo[key]
+            return {it["id"]: by_name.get(it["name"], NEUTRAL) for it in items}
         lines = "\n".join(f'{it["id"]} | {it["category"]} | {it["name"]}' for it in representative.values())
         user = (f"Čo používateľ NEMÁ RÁD (dať match 0): {dislikes or '(nič)'}\n"
                 f"Dnešná chuť (čo chce): {craving or '(nič špecifické)'}\n\nPoložky (id | kategória | názov):\n{lines}")
         try:
-            parsed = {str(x["id"]): x for x in self.llm.complete_json(MATCH_SYSTEM, user).get("items", [])}
-        except (ValueError, KeyError, TypeError):  # nevalidný JSON -> neutrálne
-            parsed = {}
-        return {it["id"]: _clamp(parsed.get(representative[it["name"]]["id"], {}).get("match", NEUTRAL))
-                for it in items}
+            parsed = {str(x["id"]): x for x in
+                      self.llm.complete_json(MATCH_SYSTEM, user, temperature=0).get("items", [])}
+        except (ValueError, KeyError, TypeError):  # nevalidný JSON -> neutrálne (a nezapamätá sa)
+            return {it["id"]: NEUTRAL for it in items}
+        by_name = {name: _clamp(parsed.get(rep["id"], {}).get("match", NEUTRAL)) for name, rep in representative.items()}
+        self._memo[key] = by_name
+        return {it["id"]: by_name[it["name"]] for it in items}
 
     def explain(self, option: dict, others: list[dict], dislikes: str, craving: str, facts: list[str] = ()) -> str:
         """2-3 vety, ako vybraný návrh sedí s preferenciami a dotáciou. Ostatné návrhy sú kontext,

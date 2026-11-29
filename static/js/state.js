@@ -12,7 +12,7 @@ export const state = {
   scores: {},           // skóre z posledného odporúčania (vylúčené položky sa prečiarknu)
   picked: new Set(),    // položky najlepšieho návrhu (zvýraznené v lístku)
   cart: new Map(),      // id položky -> počet kusov
-  tier: "1",            // počet dotácií 1-8 (dropdown v "Viac možností")
+  tier: "1",            // počet dotácií 1-4 (dropdown v "Viac možností")
   lastOptions: [],      // návrhy z posledného odporúčania (pre "Vložiť do košíka")
 };
 

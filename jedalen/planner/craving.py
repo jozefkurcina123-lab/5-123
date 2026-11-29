@@ -24,7 +24,8 @@ TREAT_WORDS = {Role.DESSERT: ("dezert", "ktorý", "Dezert"), Role.SALAD: ("šal�
                Role.SOUP: ("polievku", "ktorá", "Polievka"), Role.DRINK: ("nápoj", "ktorý", "Nápoj")}
 MIXED_WORDS = ("niečo", "čo", "Jeho cena")
 
-SWEET_PROBE = "niečo sladké (sladké hlavné jedlo ako šúľance či palacinky, dezert, koláč)"  # chuť pre AI zhodu
+SWEET_PROBE = ("niečo sladké ako sladké hlavné jedlo (šúľance, palacinky) alebo samostatná sladká maškrta po jedle "
+               "(koláč, závin, zákusok, puding); kompót, šalát či ovocie podávané k hlavnému jedlu to nie je")  # chuť pre AI zhodu
 _SWEET_WORDS = re.compile(r"sladk|dezert|kolac|zakus|tort|cokolad|palacin|sulan|buchti|lievan|puding|nakyp|zmrzlin|"
                           r"cukr|sweet")
 _MEATLESS_CATEGORY = re.compile(r"bezmas|mucn|sladk|vegan|vegetar")

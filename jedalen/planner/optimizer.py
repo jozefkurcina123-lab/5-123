@@ -64,14 +64,18 @@ class ComboSearch:
         self.main_roles = {Role.MAIN} if has_main and not allow_snacks else {Role.MAIN, Role.SNACK}
         self._distinct_mains = len({it["name"] for it in self.candidates if self._is_main(it)})
 
-    def best(self, target: Decimal, meals: int, top_n: int = 3) -> list[Combo]:
-        """Najlepšie kombinácie so sumou >= target a presne `meals` hlavnými jedlami."""
+    def best(self, target: Decimal, meals: int, top_n: int = 3, max_total: Decimal | None = None) -> list[Combo]:
+        """Najlepšie kombinácie so sumou >= target a presne `meals` hlavnými jedlami; suma nepresiahne `max_total`
+        (strop = tesne pod prahom ďalšieho stupňa dotácie, aby návrh nezmenil zvolený stupeň)."""
         self._target, self._meals = cents(target), meals
         # povinná položka (dezert na chuť) je navyše k jedlu: limit prečerpania sa posunie o jej cenu
         self._limit = self._target + MAX_OVERSHOOT_C + self._extra_limit()
         if self.prefs and self.prefs.max_budget is not None:  # rozpočet je tvrdý strop (spec 3.2)
             self._limit = min(self._limit, cents(self.prefs.max_budget))
-        self._max_items = 4 + 2 * meals
+        if max_total is not None:
+            self._limit = min(self._limit, cents(max_total))
+        self._max_items = 2 + 2 * meals  # jedlo + príloha + max. 2 doplnky na jedlo, nie vypchávka
+        self._prepare_bounds(meals)
         self._results: list[Combo] = []
         self._nodes = 0
         self._node_limit = None if meals <= EXACT_MEALS else MAX_NODES
@@ -82,6 +86,29 @@ class ComboSearch:
         else:
             self._search(0, [], 0, 0)
         return _unique_top(self._results, top_n)
+
+    def _prepare_bounds(self, meals: int) -> None:
+        """Horné odhady z položiek od indexu i dole: koľko hlavných jedál a aká suma sa ešte dá pridať.
+        Vetva, ktorá ich nemôže dosiahnuť, sa ukončí (inak by DFS pri 5+ dotáciách vyčerpalo limit krokov)."""
+        n = len(self.candidates)
+        self._main_cap, self._price_cap = [0] * (n + 1), [0] * (n + 1)
+        for i in range(n - 1, -1, -1):
+            item = self.candidates[i]
+            qty = (1 if self._distinct_mains >= meals else MAX_QTY.get(item["role"], 1)) if self._is_main(item) \
+                else MAX_QTY.get(item["role"], 1)
+            self._main_cap[i] = self._main_cap[i + 1] + (qty if self._is_main(item) else 0)
+            self._price_cap[i] = self._price_cap[i + 1] + qty * cents(item["price"])
+
+    def _reach(self, i: int, slots: int) -> int:
+        """Najviac, čo sa dá ešte pridať z položiek od i do `slots` voľných miest (kandidáti sú od najdrahšej)."""
+        reach = 0
+        for item in self.candidates[i:]:
+            if slots <= 0:
+                break
+            qty = min(slots, MAX_QTY.get(item["role"], 1))
+            reach += qty * cents(item["price"])
+            slots -= qty
+        return reach
 
     def _extra_limit(self) -> int:
         """O koľko centov smie návrh prekročiť bežný limit kvôli povinnému dezertu (nie hlavnému jedlu)."""
@@ -97,6 +124,9 @@ class ComboSearch:
         self._nodes += 1
         if self._node_limit is not None and self._nodes > self._node_limit:
             return  # najlepšie doteraz nájdené kombinácie
+        mains = sum(q for it, q in chosen if self._is_main(it))
+        if mains + self._main_cap[i] < self._meals or total + self._reach(i, self._max_items - count) < self._target:
+            return  # zvyšné položky už nedoplnia dosť jedál ani prah
         if total >= self._target:
             self._evaluate(chosen, total)  # pokračujeme ďalej, väčšia kombinácia môže sedieť lepšie
         if i == len(self.candidates) or count >= self._max_items:
@@ -105,11 +135,20 @@ class ComboSearch:
         max_qty = 1 if self._is_main(item) and self._distinct_mains >= self._meals else MAX_QTY.get(item["role"], 1)
         for qty in range(max_qty, 0, -1):
             new_total = total + qty * cents(item["price"])
-            if new_total <= self._limit and count + qty <= self._max_items:
+            if new_total <= self._limit and count + qty <= self._max_items and self._fits_caps(chosen, item, qty):
                 chosen.append((item, qty))
                 self._search(i + 1, chosen, new_total, count + qty)
                 chosen.pop()
         self._search(i + 1, chosen, total, count)
+
+    def _fits_caps(self, chosen: Chosen, item: dict, qty: int) -> bool:
+        """Orezanie: viac hlavných jedál, príloh, polievok, dezertov či nápojov, než je jedál, nikdy nie je platné
+        (_is_valid_meal ich odmietne). Bez toho DFS pri 5+ dotáciách vyčerpá limit krokov skôr, než nájde riešenie."""
+        capped = self._is_main(item) or item["role"] in (Role.SIDE, Role.SOUP, Role.DESSERT, Role.DRINK)
+        if not capped:
+            return True
+        same = lambda it: (self._is_main(it) if self._is_main(item) else it["role"] == item["role"])
+        return sum(q for it, q in chosen if same(it)) + qty <= self._meals
 
     def _evaluate(self, chosen: Chosen, total: int) -> None:
         if not self._is_valid_meal(chosen):

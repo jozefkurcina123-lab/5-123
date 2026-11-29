@@ -161,16 +161,24 @@ def _ctx(budget=None):
                    pairs=PairScores({}), base=D("0"), base_value=D("0"))
 
 
-def test_explicit_high_tier_plans_one_meal_per_subsidy():
+def test_explicit_tier_plans_one_meal_per_subsidy():
     ctx = _ctx()
-    assert RecommendService._tier_plans("5", ctx.prefs, ctx) == [TierPlan(4, 5)]
+    assert RecommendService._tier_plans("2", ctx.prefs, ctx) == [TierPlan(1, 1), TierPlan(1, 2)]
     assert ctx.notices == []
 
 
+def test_explicit_tier_plans_one_to_n_meals():
+    ctx = _ctx()
+    assert RecommendService._tier_plans("4", ctx.prefs, ctx) == [TierPlan(3, m) for m in (1, 2, 3, 4)]
+    auto = [TierPlan(0, 1), TierPlan(1, 1), TierPlan(1, 2)]
+    assert RecommendService._tier_plans("5", ctx.prefs, ctx) == auto  # nad 4 sa neponúka
+    assert RecommendService._tier_plans("neznáme", ctx.prefs, ctx) == auto
+
+
 def test_tier_over_budget_falls_back_to_highest_affordable():
-    ctx = _ctx(budget=13.00)  # stačí na 12,60 € (3 dotácie), nie na 21,00 € (5)
-    assert RecommendService._tier_plans("5", ctx.prefs, ctx) == [TierPlan(2, 3)]
-    assert ctx.notices == ["Rozpočet 13,00 € nestačí na 5 dotácií (21,00 €), ukazujem 3 dotácie."]
+    ctx = _ctx(budget=13.00)  # stačí na 12,60 € (3 dotácie), nie na 16,80 € (4)
+    assert RecommendService._tier_plans("4", ctx.prefs, ctx) == [TierPlan(2, m) for m in (1, 2, 3)]
+    assert ctx.notices == ["Rozpočet 13,00 € nestačí na 4 dotácie (16,80 €), ukazujem 3 dotácie."]
 
 
 def test_auto_over_budget_keeps_one_subsidy():

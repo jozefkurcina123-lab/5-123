@@ -6,6 +6,7 @@ kombinácií v každej jedálni -> top 3 podľa kritérií -> krátke vysvetleni
 from __future__ import annotations
 
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -16,9 +17,10 @@ from ..ai.pairing import PairingScorer, PairScores
 from ..ai.preferences import PreferenceMatcher
 from ..menu import MenuService, unpriced_warning
 from ..menu.roles import Role
-from ..money import ZERO, dec, eur
+from ..money import ZERO, cents, dec, eur
 from ..planner.craving import (
     SWEET_PROBE,
+    hits_craving,
     has_craving_main,
     pick_sweet_treat,
     pick_treat,
@@ -31,6 +33,8 @@ from ..planner.meals import nutrition, split_meals
 from ..planner.optimizer import Combo, ComboSearch
 from ..planner.ranking import rank_with_preferred
 from ..planner.scoring import NEUTRAL, ItemScores, score_items
+from ..planner.sweet_meal import sweet_combos
+from ..planner.supplement import compatible
 from ..profiles import Prefs
 from ..subsidy import MIN_THRESHOLD, TIERS, subsidy_band
 
@@ -53,8 +57,17 @@ class TierPlan:
 
 
 ONE_MEAL, TWO_MEALS, NO_SUBSIDY = TierPlan(0, 1), TierPlan(1, 2), TierPlan(None, 1)
-# "1".."8" = konkrétny počet dotácií (1 jedlo na 1 dotáciu), "auto" = porovnať 1 vs 2
-TIER_CHOICES = {str(i + 1): [TierPlan(i, i + 1)] for i in range(len(TIERS))} | {"auto": [ONE_MEAL, TWO_MEALS]}
+MAX_OFFERED_TIER = 4  # vyššie stupne ponúkame nie: jedna jedáleň ich nevie poskladať (strop prečerpania, počet porcií)
+
+
+def _plans_for(tier_index: int) -> list[TierPlan]:
+    """Stupeň dotácie znamená prah denného súčtu, nie počet jedál: dosiahne sa ním 1 až N jedál (2× dotácia môže
+    byť jedno väčšie jedlo aj dve), návrhy s rôznym počtom jedál sa porovnávajú medzi sebou."""
+    return [TierPlan(tier_index, meals) for meals in range(1, tier_index + 2)]
+
+
+# "1".."4" = konkrétny stupeň dotácie, "auto" = porovnať 1. a 2. stupeň; neznáma voľba = "auto"
+TIER_CHOICES = {str(i + 1): _plans_for(i) for i in range(MAX_OFFERED_TIER)} | {"auto": _plans_for(0) + _plans_for(1)}
 
 
 @dataclass
@@ -77,6 +90,8 @@ class Context:
     base_value: Decimal           # dotácia, ktorú by dnes dostal aj bez tohto nákupu
     notices: list[str] = field(default_factory=list)
     craving: Craving | None = None  # dnešná chuť bez hlavného jedla -> povinná položka na chuť (planner/craving.py)
+    sweetness: ItemScores | None = None  # AI sladkosť jedál (len pri sladkej chuti), aj pre doplnok z inej jedálne
+    sweet_probe: Future | None = None    # súbežne spustená otázka na sladkosť (výsledok pre _sweetness)
 
 
 @dataclass
@@ -103,16 +118,22 @@ class RecommendService:
     def recommend(self, user: User | None, req: Request) -> dict:
         started = time.time()
         prefs = self.preferences.get(user.id)[2] if user else (req.prefs or Prefs())
+        # voľba „všetko v jednom jedle“ je z UI odstránená, ale v starých profiloch môže ostať zapnutá a potichu
+        # by prebíjala zvolený stupeň dotácie (2 dotácie -> 1 jedlo), preto sa neberie do úvahy
+        prefs = prefs.model_copy(update={"one_meal_only": False})
         ctx = self._context(req, user.id if user else None, prefs)
         plans = self._tier_plans(req.tier, prefs, ctx)
         # ručný výber jedální vo "Viac možností" má prednosť pred obľúbenými z profilu
         preferred = [] if req.canteens else prefs.preferred_canteens
         canteens = [c for c in ctx.canteens if self._canteen_eligible(c, req, plans, preferred)]
         if wants_sweet(req.craving):  # "niečo sladké (s rybou)": sladké musí byť v návrhu, hodnotí sa zvlášť
-            ctx.craving = _sweet_craving(req.craving, canteens, self._sweetness(canteens, ctx))
+            ctx.sweetness = self._sweetness(ctx.canteens, ctx)  # aj jedálne mimo návrhov: slúžia ako doplnok
+            ctx.craving = _sweet_craving(req.craving, canteens, ctx.sweetness)
         else:
             ctx.craving = _craving(req.craving, canteens, ctx.scores)
         options = [opt for canteen in canteens for plan in plans for opt in self._options(canteen, plan, ctx)]
+        if ctx.craving and ctx.craving.sweet:  # sladký obed zo sladkých vecí (aj v kaviarni bez hlavných jedál)
+            options += [opt for canteen in ctx.canteens for plan in plans for opt in self._sweet_meals(canteen, plan, ctx)]
         if ctx.craving and ctx.craving.sweet:  # kto chce niečo sladké, musí ho dostať: návrhy bez sladkého von,
             options = [o for o in options if _sweet_items(o, ctx.craving)] or options  # ak sladké vôbec niekde je
         has_prefs = bool(prefs.dislikes.strip() or req.craving.strip())
@@ -139,8 +160,15 @@ class RecommendService:
         pairs = self.pairing.scores(canteens)
         food = [it for c in canteens for it in c["items"] if it["role"] != Role.PACKAGING]
         base = dec(self.ledger.day(uid, menu["date"])["eligible"]) if uid is not None else ZERO
-        ctx = Context(menu=menu, canteens=canteens, prefs=prefs, scores=score_items(food, prefs, self.matcher, req.craving),
-                      pairs=pairs, base=base, base_value=subsidy_band(base).value_or_zero)
+        probe = None
+        if wants_sweet(req.craving):  # otázka na sladkosť beží súbežne s hodnotením chuti
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                probe = pool.submit(self.matcher.match, food, prefs.dislikes, SWEET_PROBE)
+                scores = score_items(food, prefs, self.matcher, req.craving)
+        else:
+            scores = score_items(food, prefs, self.matcher, req.craving)
+        ctx = Context(menu=menu, canteens=canteens, prefs=prefs, scores=scores, pairs=pairs, base=base,
+                      base_value=subsidy_band(base).value_or_zero, sweet_probe=probe)
         warning = unpriced_warning(canteens)
         if warning:
             ctx.notices.append(warning)
@@ -149,7 +177,7 @@ class RecommendService:
     @staticmethod
     def _tier_plans(tier: str, prefs: Prefs, ctx: Context) -> list[TierPlan]:
         """Ktoré stupne dotácie hľadať podľa voľby, profilu a rozpočtu (+ oznamy pre používateľa)."""
-        plans = TIER_CHOICES.get(tier, [ONE_MEAL])
+        plans = TIER_CHOICES.get(tier, TIER_CHOICES["auto"])
         if prefs.one_meal_only:
             plans = [p for p in plans if p.meals == 1] or [ONE_MEAL]
         if ctx.base:
@@ -166,7 +194,7 @@ class RecommendService:
             missing = max(p.tier_index for p in plans if p not in affordable)
             if not affordable:  # zvolený vysoký stupeň: ukáž najvyšší, na ktorý rozpočet stačí
                 best = max(i for i, t in enumerate(TIERS) if t.threshold <= budget)
-                affordable = [TierPlan(best, best + 1)]
+                affordable = _plans_for(best)
             shown = max(p.tier_index for p in affordable) + 1
             ctx.notices.append(f"Rozpočet {eur(budget)} nestačí na {missing + 1} {_subsidies(missing + 1)} "
                                f"({eur(TIERS[missing].threshold)}), ukazujem {shown} {_subsidies(shown)}.")
@@ -179,10 +207,10 @@ class RecommendService:
         return bool(req.canteens) or canteen["name"] in preferred or plans == [NO_SUBSIDY] or any(it["role"] == Role.MAIN for it in canteen["items"])
 
     def _sweetness(self, canteens: list[dict], ctx: Context) -> ItemScores:
-        """Ako je ktoré jedlo sladké (AI 0-10), nezávisle od zvyšku chuti; vylúčené profilom = 0."""
+        """Ako je ktoré jedlo sladké (AI 0-10), nezávisle od zvyšku chuti; vylúčené profilom = 0.
+        Otázka na AI sa spúšťa už v _context súbežne s hodnotením chuti (šetrí čakanie)."""
         food = [it for c in canteens for it in c["items"] if it["role"] != Role.PACKAGING]
-        allowed = [it for it in food if ctx.scores.allowed(it)]
-        sweet = self.matcher.match(allowed, ctx.prefs.dislikes, SWEET_PROBE) if allowed else {}
+        sweet = ctx.sweet_probe.result() if ctx.sweet_probe else {}
         return ItemScores(scores={it["id"]: sweet.get(it["id"], 0.0) if ctx.scores.allowed(it) else 0.0 for it in food})
 
     # --- návrhy
@@ -195,20 +223,112 @@ class RecommendService:
         craving, name = ctx.craving, canteen["name"]
         treat = craving.treats.get(name) if craving else None
         must = craving.must_any.get(name) if craving else None
-        search = lambda **extra: ComboSearch(canteen["items"], ctx.scores, ctx.pairs, ctx.prefs,
-                                             allow_snacks=plan == NO_SUBSIDY, **extra).best(
-            target, plan.meals, top_n=TOP_N_PER_CANTEEN)
+        ceiling = _tier_ceiling(plan, ctx.base)
+        search = lambda goal=target, cap=ceiling, **extra: ComboSearch(
+            canteen["items"], ctx.scores, ctx.pairs, ctx.prefs, allow_snacks=plan == NO_SUBSIDY, **extra).best(
+            goal, plan.meals, top_n=TOP_N_PER_CANTEEN, max_total=cap)
         combos = []
         if must:  # sladké: jedáleň má sladké hlavné jedlo -> v návrhu je ono alebo dezert
             combos = search(must_any=must)
         elif treat:  # jedáleň nemá hlavné jedlo na chuť: dezert je v každom návrhu, ráta sa do prahu dotácie
             combos = search(required=treat)
+        satisfied = bool(combos) or bool(craving and name in craving.with_main)  # chuť je splnená v tejto jedálni
         if not combos:  # bez chuti, alebo sa jedlo na chuť nezmestí (rozpočet) -> bežné hľadanie
             treat, combos = None, search()
+        combos = [c for c in combos if subsidy_band(Decimal(c.total_cents) / 100 + ctx.base).status != "gap"]
         public_treat = {key: treat[key] for key in ("id", "name", "price", "role")} if treat else None
-        return [{**self._option(canteen, plan, target, combo, ctx),
-                 "treat": public_treat if treat and any(it["id"] == treat["id"] for it, _ in combo.items) else None}
-                for combo in combos]
+        options = [{**self._option(canteen, plan, target, combo, ctx),
+                    "treat": public_treat if treat and any(it["id"] == treat["id"] for it, _ in combo.items) else None}
+                   for combo in combos]
+        # chuť, ktorú jedáleň nemá (alebo má len menej sladký dezert): položka z inej jedálne, ktorá sa ráta do prahu
+        pick = None
+        if craving and len(ctx.canteens) > 1 and plan.tier_index is not None:
+            pick = self._sweeter_elsewhere(canteen, treat, ctx) if satisfied else self._craving_supplement(canteen, ctx)
+        extra = []
+        if pick:
+            price = dec(pick[0]["price"])
+            plain = search(goal=max(ZERO, target - price), cap=None if ceiling is None else ceiling - price)
+            plain = [c for c in plain if not (treat and any(it["id"] == treat["id"] for it, _ in c.items))]
+            extra = [v for c in plain if (v := self._supplement_variant(canteen, plan, c, pick, ctx))]
+        return options + extra
+
+    def _sweet_meals(self, canteen: dict, plan: TierPlan, ctx: Context) -> list[dict]:
+        """Návrhy len zo sladkých vecí jednej jedálne (planner/sweet_meal.py); len pre 1. a 2. stupeň dotácie."""
+        if plan.tier_index is None or plan.tier_index > 1 or plan.meals != 1:
+            return []
+        # chuť obsahuje aj niečo slané ("kura s ryžou, sladký dezert"): jedlo na chuť existuje, sladký obed nestačí
+        if any(it["role"] == Role.MAIN and hits_craving(it, ctx.scores) for c in ctx.canteens for it in c["items"]):
+            return []
+        target = TIERS[plan.tier_index].threshold
+        if ctx.base:
+            if ctx.base >= target:
+                return []
+            target -= ctx.base
+        caps = [c for c in (_tier_ceiling(plan, ctx.base),
+                            None if ctx.prefs.max_budget is None else dec(ctx.prefs.max_budget)) if c is not None]
+        out = []
+        for combo in sweet_combos(canteen["items"], ctx.scores, ctx.sweetness, target, min(caps) if caps else None,
+                                  TOP_N_PER_CANTEEN):
+            if subsidy_band(Decimal(combo.total_cents) / 100 + ctx.base).status == "gap":
+                continue
+            first = combo.items[0][0]
+            out.append({**self._option(canteen, plan, target, combo, ctx), "sweet_meal": True,
+                        "treat": {key: first[key] for key in ("id", "name", "price", "role")}})
+        return out
+
+    # --- doplnok z inej jedálne (planner/supplement.py)
+    @staticmethod
+    def _sweeter_elsewhere(canteen: dict, local_treat: dict | None, ctx: Context) -> tuple[dict, dict] | None:
+        """Sladká chuť: dezert z inej jedálne, ak je jasne sladší ako miestny (o 1+ bod AI sladkosti; či je niečo
+        naozaj maškrta alebo len príloha, posudzuje AI v prompte). Jedáleň bez miestneho dezertu rieši
+        _craving_supplement."""
+        if not (ctx.craving and ctx.craving.sweet and local_treat) or canteen["name"] in ctx.craving.with_main:
+            return None
+        local = ctx.sweetness.score(local_treat)
+        best = None
+        for other in ctx.canteens:
+            treat = pick_sweet_treat(other, ctx.sweetness) if compatible(canteen, other) else None
+            if not treat:
+                continue
+            if ctx.sweetness.score(treat) >= local + 1 and (
+                    best is None or (-ctx.sweetness.score(treat), treat["price"]) < best[0]):
+                best = ((-ctx.sweetness.score(treat), treat["price"]), (treat, other))
+        return best[1] if best else None
+
+    @staticmethod
+    def _craving_supplement(canteen: dict, ctx: Context) -> tuple[dict, dict] | None:
+        """Najlepšia položka na dnešnú chuť z inej jedálne, ktorú sa dá navštíviť spolu s touto."""
+        craving, best = ctx.craving, None
+        for other in ctx.canteens:
+            if not compatible(canteen, other):
+                continue
+            if craving.sweet:
+                treat, scores = pick_sweet_treat(other, ctx.sweetness), ctx.sweetness
+            else:
+                treat, scores = pick_treat(other, ctx.scores), ctx.scores
+            if treat and (best is None or (-scores.score(treat), treat["price"]) < best[0]):
+                best = ((-scores.score(treat), treat["price"]), (treat, other))
+        return best[1] if best else None
+
+    def _supplement_variant(self, canteen: dict, plan: TierPlan, combo: Combo, pick: tuple[dict, dict],
+                            ctx: Context) -> dict | None:
+        total = Decimal(combo.total_cents) / 100
+        item, other = pick
+        price = dec(item["price"])
+        if ctx.prefs.max_budget is not None and total + price > dec(ctx.prefs.max_budget):
+            return None
+        band = subsidy_band(total + price + ctx.base)
+        if band.status == "gap" or band.count != plan.tier_number:
+            return None  # návrh musí ostať vo zvolenom stupni a nesmie pristáť v diere tabuľky
+        target = ZERO if plan.tier_index is None else max(ZERO, TIERS[plan.tier_index].threshold - ctx.base)
+        new_combo = Combo(combo.utility + (ctx.scores.score(item) - NEUTRAL), combo.total_cents + cents(price),
+                          [*combo.items, (item, 1)])
+        variant = self._option(canteen, plan, target, new_combo, ctx)
+        public = {key: item[key] for key in ("id", "name", "price", "role")}
+        text = f"„{item['name']}“ na tvoju chuť tu nie je, preto je pridané z {other['name']}."
+        return {**variant, "treat": public, "canteens": [canteen["name"], other["name"]],
+                "supplement": {"canteen": other["name"], "open": other["open"], "close": other["close"],
+                               "item": public, "kind": "craving", "text": text}}
 
     @staticmethod
     def _option(canteen: dict, plan: TierPlan, target: Decimal, combo: Combo, ctx: Context) -> dict:
@@ -222,7 +342,9 @@ class RecommendService:
             "overshoot": float(total - target), "utility": round(combo.utility, 2),
             "rank": round(combo.utility, 2) / plan.meals,  # porovnateľné medzi stupňami: úžitok na 1 jedlo
             # zhoda s chuťou a preferenciami bez ceny (súčet AI zhody nad neutrálnu 5): "Najlepšia zhoda"
-            "fit": round(sum((ctx.scores.score(it) - NEUTRAL) * q for it, q in combo.items) / plan.meals, 2),
+            # priemer na kus, nie súčet: viac položiek navyše zhodu nezvyšuje (inak by sa jedlo vypchávalo)
+            "fit": round(sum((ctx.scores.score(it) - NEUTRAL) * q for it, q in combo.items)
+                         / sum(q for _, q in combo.items), 2),
             "items": [{**it, "qty": q, **_score_view(it, ctx.scores)} for it, q in combo.items],
             **split_meals(combo.items, ctx.pairs),
             "nutrition": nutrition(combo.items),
@@ -234,6 +356,14 @@ class RecommendService:
     def _public_scores(ctx: Context) -> dict:
         food = [it for c in ctx.canteens for it in c["items"] if it["role"] != Role.PACKAGING]
         return {it["id"]: _score_view(it, ctx.scores) for it in food}
+
+
+def _tier_ceiling(plan: TierPlan, base: Decimal) -> Decimal | None:
+    """Najvyššia suma nákupu, pri ktorej denný súčet ešte patrí do zvoleného stupňa (tesne pod prahom ďalšieho).
+    Bez toho by povinný dezert či prečerpanie posunuli návrh o stupeň vyššie, než si používateľ zvolil."""
+    if plan.tier_index is None or plan.tier_index + 1 >= len(TIERS):
+        return None
+    return TIERS[plan.tier_index + 1].threshold - base - Decimal("0.01")
 
 
 def _subsidies(n: int) -> str:
@@ -274,6 +404,8 @@ def _sweet_craving(text: str, canteens: list[dict], sweetness: ItemScores) -> Cr
 
 def _sweet_items(option: dict, craving: Craving) -> list[str]:
     """Názvy položiek návrhu, ktoré sú naozaj sladké (sladké hlavné jedlo alebo dezert na chuť)."""
+    if option.get("sweet_meal"):  # sladký obed: sladké je všetko v ňom
+        return [it["name"] for it in option["items"]]
     sweet_ids = set(craving.must_any.get(option["canteen"], ())) | ({option["treat"]["id"]} if option.get("treat") else set())
     return [it["name"] for it in option["items"] if it["id"] in sweet_ids]
 
@@ -326,7 +458,7 @@ def _craving_notices(ctx: Context, options: list[dict], explained: dict | None) 
         sweet = _sweet_items(explained, craving)
         facts.append(f"Sladké je v tomto návrhu iba: {', '.join(sweet)}; nič iné v ňom sladké nie je." if sweet
                      else "V tomto návrhu nie je nič sladké.")
-    if explained and explained.get("treat") and explained["canteen"] not in craving.with_main:
+    if explained and explained.get("treat") and not explained.get("sweet_meal") and explained["canteen"] not in craving.with_main:
         # bez mena jedálne: jedálne, ktoré chuti nezodpovedajú, nevypisujeme (len všeobecne)
         facts.append(f"Hlavné jedlo na túto chuť tu nie je, preto je k jedlu pridaná položka "
                      f"„{explained['treat']['name']}“, ktorá chuti zodpovedá; jej cena sa započítava do dotácie.")
