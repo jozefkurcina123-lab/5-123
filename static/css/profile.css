@@ -1,0 +1,55 @@
+/* Profil a účet: prihlásenie, karty účtu, formulár preferencií (aj jeho súhrn na ostatných záložkách). */
+
+/* ---------- prihlásenie / registrácia ---------- */
+.auth-gate { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; z-index: 100; }
+.auth-card { width: 100%; max-width: 400px; }  /* padding z .panel */
+.auth-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.auth-head .seg { flex: 1; }
+.auth-card .err { margin-top: 10px; color: var(--bad); font-size: 13px; }
+
+/* ---------- účet (meno, e-mail, heslo, fotka) ---------- */
+.profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 960px; }
+/* .profile-card je aj .panel: na počítači padding z .panel (16px), na mobile 18px z mobile.css */
+.profile-card h3 { margin: 0 0 8px; font-size: 15px; }
+.profile-hero { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.profile-hero h2 { margin: 0; font-size: 18px; }
+.avatar-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.profile-actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.profile-actions .go { margin-top: 0; width: auto; padding: 9px 18px; }
+
+/* ---------- preferencie ---------- */
+.group-h { font-size: 12px; margin: 4px 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.group-h.all { margin-top: 16px; }
+/* „+ Viac možností“ */
+details.more { margin-top: 10px; font-size: 13px; }
+details.more summary { cursor: pointer; color: var(--muted); font-weight: 500; list-style: none; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::before { content: "+ "; }
+details.more[open] summary::before { content: "− "; }
+details.more > label:first-of-type { margin-top: 8px; }
+details.more .checks, .checks.col { flex-direction: column; gap: 6px; }  /* názvy jedální sú dlhé - pod sebou */
+/* rozbaľovací výber s checkboxmi (jedálne): vyzerá ako <select>, zoznam sa otvorí ako vrstva nad obsahom */
+details.multi { position: relative; font-size: 14px; }
+details.multi > summary { list-style: none; cursor: pointer; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 30px 8px 10px; color: var(--ink); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+details.multi > summary::-webkit-details-marker { display: none; }
+details.multi > summary::before { content: none; }
+details.multi > summary::after { content: "▾"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+details.multi[open] > summary { border-color: var(--accent); }
+details.multi > .checks { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 260px; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+details.multi > .checks label { padding: 2px 0; cursor: pointer; }
+/* súhrn preferencií na ostatných záložkách (odkaz do Profilu) */
+.prefs-summary { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); text-decoration: none; }
+.prefs-summary b { color: var(--ink); font-weight: 600; }
+.prefs-summary .edit { margin-left: auto; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.prefs-summary:hover .edit { text-decoration: underline; }
+
+/* Profil na počítači: preferencie hore na celú šírku (3 skupiny .pref-col zľava doprava), pod nimi účet (meno | e-mail) */
+@media (min-width: 881px) {
+  body[data-page="profile"] #page { grid-template-columns: minmax(0, 1fr); max-width: 1100px; }
+  body[data-page="profile"] #prefsForm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
+  body[data-page="profile"] #prefsForm .pref-saved { grid-column: 1 / -1; }
+  body[data-page="profile"] .profile-grid { grid-template-columns: 1fr 1fr; max-width: none; align-items: start; }
+}

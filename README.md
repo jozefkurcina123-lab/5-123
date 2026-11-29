@@ -10,7 +10,7 @@ values, helping students build optimal meals in just two clicks while maximizing
 
 AI asistent pre jedálne TUKE: z denného lístka poskladá jedlo tak, aby študent naplno využil dotáciu
 (4,20 € → 2,40 €, 8,40 € → 4,80 €, ...). Špecifikácia: [`documentation.md`](documentation.md).
-Ranná príprava lístka, verejná adresa a ďalší plán: [`docs/automatizacia-a-nasadenie.md`](docs/automatizacia-a-nasadenie.md).
+Zadanie (kap. 1–14) aj čo tím pridal, ako to vyskúšať a ďalší plán (kap. 15–23): [`documentation.md`](documentation.md).
 
 ## Rýchly štart (Docker — odporúčané)
 
@@ -201,7 +201,9 @@ jedalen/
   services/               use-case: košík, potvrdenie nákupu, odporúčanie, mesačný report
   api/                    FastAPI routery, request modely, mapovanie chýb na HTTP
 static/
-  index.html, css/app.css
+  index.html
+  css/                    štýly po obrazovkách (base, layout, menu, basket, recommend,
+                          report, profile, mobile, pages) - poradie viď documentation.md kap. 18
   js/main.js              štart, záložky a prepojenie udalostí medzi pohľadmi
   js/{api,state,util}.js  volania backendu, zdieľaný stav + zbernica udalostí, pomôcky
   js/views/               menu, cart, recommend, profile, report

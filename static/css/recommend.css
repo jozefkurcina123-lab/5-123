@@ -1,0 +1,67 @@
+/* AI odporúčanie: dopyt, top 3 kartičky návrhov, panel „Prečo tento výber?“ a štítky pôvodu údajov. */
+
+/* ---------- dopyt (askPanel) ---------- */
+.ask-h { margin-top: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.ask-max { font-size: 12px; font-weight: 400; color: var(--muted); }
+.ask-count { margin-top: 2px; text-align: right; font-variant-numeric: tabular-nums; }
+#askPanel textarea { min-height: 0; }
+#askPanel .go { margin-top: 12px; }
+
+/* ---------- kartičky návrhov ---------- */
+.explain { background: var(--accent-soft); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 16px; }
+.explain b { display: block; margin-bottom: 4px; }
+.tier-h { font-size: 14px; margin: 20px 0 10px; color: var(--muted); font-weight: 700; }
+.tier-h:first-of-type { margin-top: 4px; }
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.opt { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; }
+/* pásik s kritériom hore na kartičke (najlacnejšie / najviac bielkovín / rozpočet) */
+.crit { margin: -14px -16px 12px; padding: 8px 16px; border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--accent-soft); border-bottom: 1px solid var(--line); font-size: 12px; }
+.crit b { display: block; font-size: 13px; color: var(--accent); }
+.crit span { color: var(--muted); }
+.crit-protein .crit { background: var(--warn-soft); }
+.crit-protein .crit b { color: var(--warn); }
+.crit-budget .crit, .crit-match .crit { background: #e4ecfb; }
+.crit-budget .crit b, .crit-match .crit b { color: #2a4f9a; }
+[data-theme="dark"] :is(.crit-budget, .crit-match) .crit { background: #1d2a44; }
+[data-theme="dark"] :is(.crit-budget, .crit-match) .crit b { color: #9db8ef; }
+.opt .top { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
+.opt .where { font-weight: 600; }
+.opt .hours { font-size: 12px; color: var(--muted); }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); white-space: nowrap; }
+.badge.t1 { background: var(--accent-soft); color: var(--accent); }
+.meals { flex: 1; margin: 12px 0; display: flex; flex-direction: column; gap: 10px; }
+.meal { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.side-note { font-size: 11px; color: var(--muted); font-style: italic; padding: 2px 0 2px; }
+.meal-h { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.opt ul { list-style: none; padding: 0; margin: 0; }
+.opt li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 0; border-top: 1px dashed var(--line); }
+.opt li:first-child { border-top: 0; }
+.price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* ukazovateľ: koľko chýba do ďalšieho pásma dotácie */
+.bar { height: 8px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); position: relative; overflow: hidden; margin: 4px 0 10px; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+.bar s { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
+.sum { display: grid; grid-template-columns: 1fr auto; font-size: 14px; gap: 2px 8px; }
+.sum .pay { font-size: 20px; font-weight: 700; color: var(--accent); }
+.sum .muted { color: var(--muted); }
+.nutri { font-size: 12px; color: var(--muted); margin: -4px 0 10px; }
+
+/* ---------- „Prečo tento výber?“ a štítky Measured / Estimated / Simulated / Draft ---------- */
+details.why { margin-top: 12px; font-size: 13px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.why summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+details.why h4 { margin: 12px 0 4px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+details.why p { margin: 4px 0; }
+details.why ul { list-style: none; padding: 0; margin: 4px 0; }
+details.why li { padding: 3px 0; border-top: 1px dashed var(--line); display: block; }
+details.why li:first-child { border-top: 0; }
+details.why li .price { float: right; }
+details.why small { color: var(--muted); }
+details.why .muted { color: var(--muted); }
+.labels { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.src { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; white-space: nowrap; letter-spacing: .02em; }
+.src.m { background: var(--accent-soft); color: var(--accent); }
+.src.a { background: var(--warn-soft); color: var(--warn); }
+.src.s { background: #e4ecfb; color: #2a4f9a; }
+.src.d { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+[data-theme="dark"] .src.s { background: #1d2a44; color: #9db8ef; }

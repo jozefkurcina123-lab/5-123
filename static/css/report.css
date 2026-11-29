@@ -1,0 +1,79 @@
+/* Mesačný report: dlaždice, grafy s tooltipom, tabuľka a sledovanie kcal / bielkovín. */
+.rep-h { font-size: 16px; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+@media (max-width: 1000px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.tile span { display: block; font-size: 12px; color: var(--muted); }
+.tile b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.tile b small { font-size: 14px; color: var(--muted); font-weight: 600; }
+.tile em { font-style: normal; font-size: 12px; color: var(--muted); }
+.tile.warnt b { color: var(--warn); }
+
+/* ---------- stĺpcový graf ---------- */
+.chart { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+.chart-h { font-size: 13px; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; }
+.chart-h .miss-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--bad); margin: 0 5px 0 4px; vertical-align: -1px; }
+.plotwrap { display: flex; gap: 6px; }
+.yaxis { position: relative; width: 14px; flex: none; font-size: 10px; color: var(--muted); text-align: right; }
+.yaxis span { position: absolute; right: 0; }
+.plot { flex: 1; display: flex; gap: 4px; align-items: flex-end; border-bottom: 1px solid var(--line); }
+.plot .col { flex: 1; display: flex; flex-direction: column; align-items: center; cursor: default; }
+.plot .stack { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+.plot .stack i { width: 70%; max-width: 22px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.plot .col:hover .stack i { filter: brightness(1.15); }
+.plot .col.future .stack { opacity: .35; }
+.plot .stack i.miss { background: var(--bad); }  /* dotácia ušla o pár centov */
+.plot .col span { font-size: 10px; color: var(--muted); padding: 4px 0 0; font-variant-numeric: tabular-nums; }
+/* tooltip stĺpcov grafov (util.js bindChartTooltip): široký podľa obsahu, riadky z \n */
+.chart-tip { position: fixed; z-index: 50; pointer-events: none; width: max-content; max-width: min(440px, calc(100vw - 16px));
+  background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.5; padding: 8px 11px; border-radius: 8px;
+  white-space: pre-line; box-shadow: 0 6px 20px rgb(0 0 0 / .18); }
+.chart-tip::first-line { font-weight: 700; }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.tbl td, .tbl th { padding: 3px 6px; border-top: 1px solid var(--line); text-align: left; }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- výživa (nutritionPanel, iba v reporte) ---------- */
+#nutritionPanel h2 { display: flex; align-items: center; gap: 8px; }
+.nut-row { margin: 10px 0; }
+.nut-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; }
+.nut-line b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.nut-cart { color: var(--accent); font-size: 12px; font-weight: 600; }
+.nut-target { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.nut-bar { display: flex; height: 8px; margin-top: 4px; border-radius: 8px; background: var(--line); overflow: hidden; }
+.nut-bar i { background: var(--accent); }
+.nut-bar b { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.nut-goal { display: inline-block; font-size: 12px; color: var(--accent); font-weight: 600; text-decoration: none; margin-bottom: 4px; }
+/* týždeň po dňoch */
+.nut-week { position: relative; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.nut-cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 64px; align-items: end; }
+.nut-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 3px; cursor: default; }
+.nut-col i { width: 100%; min-height: 2px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: background .15s; }
+.nut-col.on i { background: var(--accent); }
+/* hover: stĺpec stmavne (vybraný deň je už plne zelený, ten ešte o kúsok tmavší) */
+.nut-col:hover i { background: color-mix(in srgb, var(--accent) 85%, transparent); }
+.nut-col.on:hover i { background: color-mix(in srgb, var(--accent) 80%, #000); }
+.nut-col span { font-size: 10px; color: var(--muted); }
+.nut-col.on span { color: var(--ink); font-weight: 700; }
+.nut-col:hover span { color: var(--ink); }
+.nut-items { margin-top: 10px; font-size: 13px; }
+.nut-items summary { cursor: pointer; color: var(--muted); }
+.nut-items ul { list-style: none; padding: 0; margin: 6px 0 0; }
+.nut-items li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px dashed var(--line); }
+.nut-items li span:last-child { color: var(--muted); white-space: nowrap; }
+/* sacharidy / tuky / vláknina a podiel energie z makier */
+.nut-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 12px 0 8px; }
+.nut-stat { background: var(--bg); border-radius: 10px; padding: 8px 10px; min-width: 0; font-size: 12px; color: var(--muted); }
+.nut-stat b { font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.nut-stat span { display: inline; margin-left: 4px; }
+.nut-stat em { font-style: normal; color: var(--accent); font-weight: 600; }
+.nut-stat small { display: block; font-size: 10px; line-height: 1.3; margin-top: 2px; }
+.nut-stat.warn-salt { background: var(--warn-soft); }
+.nut-stat.warn-salt b, .nut-stat.warn-salt small { color: var(--warn); }
+.nut-split { display: flex; height: 8px; border-radius: 8px; overflow: hidden; background: var(--line); }
+.nut-split i.b, .nut-legend .b::before { background: var(--accent); }
+.nut-split i.s, .nut-legend .s::before { background: #d9a400; }
+.nut-split i.t, .nut-legend .t::before { background: #c2603a; }
+.nut-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; font-size: 11px; color: var(--muted); }
+.nut-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
