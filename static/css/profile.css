@@ -45,3 +45,11 @@ details.multi > .checks label { padding: 2px 0; cursor: pointer; }
 .prefs-summary b { color: var(--ink); font-weight: 600; }
 .prefs-summary .edit { margin-left: auto; color: var(--accent); font-weight: 600; white-space: nowrap; }
 .prefs-summary:hover .edit { text-decoration: underline; }
+
+/* Profil na počítači: preferencie hore na celú šírku (3 skupiny .pref-col zľava doprava), pod nimi účet (meno | e-mail) */
+@media (min-width: 881px) {
+  body[data-page="profile"] #page { grid-template-columns: minmax(0, 1fr); max-width: 1100px; }
+  body[data-page="profile"] #prefsForm { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
+  body[data-page="profile"] #prefsForm .pref-saved { grid-column: 1 / -1; }
+  body[data-page="profile"] .profile-grid { grid-template-columns: 1fr 1fr; max-width: none; align-items: start; }
+}
