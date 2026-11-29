@@ -146,19 +146,6 @@ v evidencii nákupov na vyskúšanie úpravy a mazania.
 - Výpadok databázy: `docker compose stop db`. Profily, košík a report vrátia 503, lístok funguje ďalej.
   Po `docker compose start db` sa aplikácia pripojí sama.
 
-## Posledné zmeny
-
-- **Limit dopytu pri „Vyskladaj mi jedlo“** — pole „Na čo máš dnes chuť?“ ukazuje `max. 500 znakov`
-  a počítadlo `0/500`. Pri prekročení sa nič neodošle (žiadny fetch), text ostane v poli a zobrazí sa
-  „Dopyt môže mať najviac 500 znakov. Skráť ho a skús to znova.“ Overenie: prilepiť 501 znakov a stlačiť
-  tlačidlo; API má rovnaký limit, takže `POST /api/recommend` s dlhším textom vráti 422.
-- **Chyby API s `detail` ako zoznamom** ([api.js](static/js/api.js)) — FastAPI vracia pri validačných
-  chybách pole objektov; spoločný klient ich preloží na text (`Text je príliš dlhý (max. 500 znakov).`),
-  takže sa už nezobrazuje `Chyba: [object Object]`.
-- **Validácia e-mailu** — registrácia aj zmena e-mailu v profile odmietnu adresu bez úplnej domény
-  (`matus@t`, `matus@tuke..sk`) s hláškou pri poli, kým `matus@tuke.sk` a `matus+obed@tuke.sk` prejdú.
-  Rovnaké pravidlo drží backend v `normalize_email`, takže platí aj pri priamom volaní API.
-
 ## Stack
 
 | Vrstva | Technológia |
