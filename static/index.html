@@ -21,7 +21,7 @@
 <link rel="manifest" href="/static/manifest.webmanifest">
 <title>DoTácka - jedálne TUKE</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-<link rel="stylesheet" href="/static/css/app.css?v=9">
+<link rel="stylesheet" href="/static/css/app.css?v=10">
 </head>
 <body>
 <header>
@@ -118,34 +118,40 @@
       <details id="prefsBox" open>
         <summary>Preferencie profilu</summary>
         <form id="prefsForm" autocomplete="off">
-          <label>Diéta</label>
-          <div class="seg" id="diet">
-            <button type="button" data-v="maso">Všetko</button>
-            <button type="button" data-v="vegetarian">Vegetarián</button>
-            <button type="button" data-v="vegan">Vegán</button>
+          <!-- 3 skupiny: na stránke Profil (počítač) vedľa seba, inak pod sebou -->
+          <div class="pref-col">
+            <label>Diéta</label>
+            <div class="seg" id="diet">
+              <button type="button" data-v="maso">Všetko</button>
+              <button type="button" data-v="vegetarian">Vegetarián</button>
+              <button type="button" data-v="vegan">Vegán</button>
+            </div>
+            <div class="grid2">
+              <div><label for="minProtein">Min. bielkoviny / deň</label><div class="unit"><input type="number" id="minProtein" name="min_protein_g" min="0" step="5" placeholder="0"><span>g</span></div></div>
+              <div><label for="maxBudget">Max. rozpočet / deň</label><div class="unit"><input type="number" id="maxBudget" name="max_budget" min="0" step="0.1" placeholder="bez limitu"><span>€</span></div></div>
+              <div><label for="kcal">Cieľ kalórií</label><div class="unit"><input type="number" id="kcal" name="kcal_target" min="0" step="50" placeholder="0"><span>kcal</span></div></div>
+            </div>
           </div>
-          <div class="grid2">
-            <div><label for="minProtein">Min. bielkoviny / deň</label><div class="unit"><input type="number" id="minProtein" name="min_protein_g" min="0" step="5" placeholder="0"><span>g</span></div></div>
-            <div><label for="maxBudget">Max. rozpočet / deň</label><div class="unit"><input type="number" id="maxBudget" name="max_budget" min="0" step="0.1" placeholder="bez limitu"><span>€</span></div></div>
-            <div><label for="kcal">Cieľ kalórií</label><div class="unit"><input type="number" id="kcal" name="kcal_target" min="0" step="50" placeholder="0"><span>kcal</span></div></div>
+          <div class="pref-col">
+            <label>Vynechať</label>
+            <div class="checks">
+              <label><input type="checkbox" name="skip" value="polievky"> polievky</label>
+              <label><input type="checkbox" name="skip" value="dezerty"> dezerty</label>
+              <label><input type="checkbox" name="skip" value="šaláty"> šaláty</label>
+            </div>
+            <label for="dislikes">Čo nemám rád (AI to zohľadní)</label>
+            <textarea id="dislikes" name="dislikes" placeholder="napr. brokolica, bravčové, pikantné"></textarea>
+            <label>Obľúbené jedálne <span class="hint">(najprv uvidíš návrhy z nich)</span></label>
+            <details class="multi" data-empty="Žiadne (všetky rovnako)">
+              <summary></summary>
+              <div class="checks col" id="prefCanteens"></div>
+            </details>
           </div>
-          <label>Vynechať</label>
-          <div class="checks">
-            <label><input type="checkbox" name="skip" value="polievky"> polievky</label>
-            <label><input type="checkbox" name="skip" value="dezerty"> dezerty</label>
-            <label><input type="checkbox" name="skip" value="šaláty"> šaláty</label>
-            <label><input type="checkbox" name="one_meal_only"> všetko v jednom jedle</label>
+          <div class="pref-col">
+            <label>Alergény, ktoré vylúčiť</label>
+            <div class="allergens" id="allergens"></div>
           </div>
-          <label for="dislikes">Čo nemám rád (AI to zohľadní)</label>
-          <textarea id="dislikes" name="dislikes" placeholder="napr. brokolica, bravčové, pikantné"></textarea>
-          <label>Obľúbené jedálne <span class="hint">(najprv uvidíš návrhy z nich)</span></label>
-          <details class="multi" data-empty="Žiadne (všetky rovnako)">
-            <summary></summary>
-            <div class="checks col" id="prefCanteens"></div>
-          </details>
-          <label>Alergény, ktoré vylúčiť</label>
-          <div class="allergens" id="allergens"></div>
-          <div class="hint" id="prefsSaved">Ukladá sa do profilu.</div>
+          <div class="hint pref-saved" id="prefsSaved">Ukladá sa do profilu.</div>
         </form>
       </details>
     </div>
@@ -166,6 +172,6 @@
   <span class="cb-icon" aria-hidden="true">🛒</span><span class="cb-count"></span><span class="cb-pay"></span><span class="cb-open">Košík ▴</span>
 </button>
 
-<script type="module" src="/static/js/main.js?v=12"></script>
+<script type="module" src="/static/js/main.js?v=13"></script>
 </body>
 </html>
