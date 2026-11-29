@@ -280,14 +280,6 @@ Cieľ: appka robí veľa, ale na očiach je len to, čo študent potrebuje každ
 Kód: `static/js/views/summary.js` (súhrn profilu), `static/js/views/menu.js` (dni, stav, stlmenie),
 `static/index.html` (AI formulár), `static/css/pages.css` (čo kde vidno).
 
-### Profil na počítači
-
-**Preferencie profilu sú hore na celú šírku** a ich skupiny idú **zľava doprava** (diéta + čísla |
-vynechať, „čo nemám rád“, obľúbené jedálne | alergény). Pod nimi **vedľa seba** karta s menom/fotkou a karta
-so zmenou e-mailu a hesla. Na mobile ostáva všetko pod sebou.
-Iba CSS (`body[data-page="profile"]` v `static/css/profile.css`) + obalenie skupín formulára do `.pref-col` v `index.html`.
-PR #21 toto rozloženie omylom vrátil (prekrýval sa s PR #20); je obnovené.
-
 ### Štýly (CSS) po obrazovkách
 
 Pôvodný jeden `static/css/app.css` (530 riadkov, opravy prilepované na koniec, ktoré prepisovali pravidlá zo
@@ -301,12 +293,12 @@ začiatku) je rozdelený podľa obrazoviek. **Na poradí záleží** — `index.
 | `basket.css` | košík, upozornenia k dotácii, návrhy na dorovnanie, dnešné nákupy |
 | `recommend.css` | AI dopyt, top 3 kartičky, „Prečo tento výber?“, štítky pôvodu údajov |
 | `report.css` | mesačný report, grafy, výživa |
-| `profile.css` | prihlásenie, účet, preferencie, rozloženie Profilu na počítači |
+| `profile.css` | prihlásenie, účet, formulár preferencií a jeho súhrn |
 | `mobile.css` | všetko pre ≤ 880 px (musí byť po obrazovkách, aby vyhral) |
 | `pages.css` | ktorá záložka ukazuje ktoré panely (posledný: skrytie vyhrá aj nad vysúvacím košíkom) |
 
 Každé pravidlo je na jednom mieste (zlúčené duplicity, zmazané nepoužívané `.logo`, `.brand h1`, `.brand p`, `.sr-only`).
-Overené: vypočítané štýly všetkých prvkov sú **identické** so starým `app.css` (verzia `?v=12` vrátane PR #21; potom vrátené rozloženie Profilu z PR #20)
+Overené: vypočítané štýly všetkých prvkov sú **identické** so starým `app.css` (verzia `?v=12` vrátane PR #21)
 na 1440 / 1100 / 390 px, vo svetlom aj tmavom režime, prihlásený s košíkom aj s vysunutým košíkom na mobile;
 hover stĺpcov výživy overený zvlášť.
 Pri novom štýle ho daj do súboru obrazovky, nie na koniec; pri zmene CSS zvýš `?v=` v `index.html` (cache prehliadača).
@@ -422,6 +414,8 @@ mimo lístka (nemajú názov jedla) a nákupy, ktoré si používateľ z evidenc
   backend a optimalizátor voľbu stále poznajú (stĺpec v DB ostáva). Profily, ktoré ju mali zapnutú, ju stratia až pri
   ďalšom uložení preferencií — týka sa aj `scripts/demo_account.py` (nastavuje `one_meal_only=True`).
   PR #21 checkbox omylom vrátil; je znova odstránený.
+- **Rozloženie Profilu na počítači v 3 stĺpcoch** (PR #20) sme nechali tak, ako ho upravil Martin v PR #21:
+  preferencie sú pod sebou (rovnako ako na mobile), karty účtu pod nimi.
 
 ## 22. Známe drobnosti
 
